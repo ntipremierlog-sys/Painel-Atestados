@@ -19,41 +19,20 @@ async function deepSystemScan() {
   const failures: FailureReport[] = [];
 
   // -------------------------------------------------------------------------
-  // 1. PRAGMA SQLITE INTEGRITY & FOREIGN KEY CHECKS
+  // 1. CONECTIVIDADE E INTEGRIDADE POSTGRESQL
   // -------------------------------------------------------------------------
-  console.log('🔍 [1/6] Executando PRAGMA integrity_check e foreign_key_check no SQLite...');
+  console.log('🔍 [1/6] Verificando conectividade e integridade no PostgreSQL...');
   try {
-    const pragmaIntegrity: any = await prisma.$queryRawUnsafe(`PRAGMA integrity_check;`);
-    const integrityResult = Array.isArray(pragmaIntegrity) ? pragmaIntegrity[0]?.integrity_check : 'ok';
-    if (integrityResult !== 'ok') {
-      failures.push({
-        category: 'BANCO DE DADOS (SQLite)',
-        severity: 'CRITICAL',
-        description: 'Falha física de integridade no arquivo do banco de dados (PRAGMA integrity_check)',
-        count: 1,
-        details: pragmaIntegrity
-      });
-    } else {
-      console.log('   ✅ PRAGMA integrity_check: ok');
-    }
-
-    const pragmaFk: any = await prisma.$queryRawUnsafe(`PRAGMA foreign_key_check;`);
-    if (Array.isArray(pragmaFk) && pragmaFk.length > 0) {
-      failures.push({
-        category: 'BANCO DE DADOS (SQLite)',
-        severity: 'CRITICAL',
-        description: 'Violação de Chaves Estrangeiras detectada pelo SQLite (PRAGMA foreign_key_check)',
-        count: pragmaFk.length,
-        details: pragmaFk
-      });
-    } else {
-      console.log('   ✅ PRAGMA foreign_key_check: ok (0 violações)');
-    }
-  } catch (err: any) {
+    const dbCheck = await prisma.$queryRaw<{ db: string; ver: string }[]>`
+      SELECT current_database() AS db, version() AS ver
+    `;
+    console.log(`   ✅ Conectado ao banco "${dbCheck[0]?.db}" (${String(dbCheck[0]?.ver || '').slice(0, 45)}...)`);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
     failures.push({
-      category: 'BANCO DE DADOS (SQLite)',
+      category: 'BANCO DE DADOS (PostgreSQL)',
       severity: 'CRITICAL',
-      description: `Erro ao executar verificações PRAGMA: ${err?.message}`,
+      description: `Erro ao validar conexão com PostgreSQL: ${msg}`,
       count: 1
     });
   }

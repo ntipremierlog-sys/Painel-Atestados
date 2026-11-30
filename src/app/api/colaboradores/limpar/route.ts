@@ -1,19 +1,28 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
 
 export async function POST() {
-  try {
-    // Apaga atestados porque eles dependem de colaboradores (ou poderia apagar só colaboradores se a modelagem permitisse, mas aqui limpamos tudo relacionado)
-    await prisma.atestado.deleteMany({});
-    const colaboradores = await prisma.colaborador.deleteMany({});
-    await prisma.importacaoLog.deleteMany({});
-    await prisma.secaoDePara.deleteMany({});
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
-    return NextResponse.json({ 
-      success: true, 
-      message: `Base de colaboradores limpa com sucesso. ${colaboradores.count} registros apagados.` 
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.atestado.deleteMany({});
+      const colaboradores = await tx.colaborador.deleteMany({});
+      await tx.importacaoLog.deleteMany({});
+      // Desvincula tarifas antes de apagar seções para evitar erro de chave estrangeira
+      await tx.tarifaFaturamento.updateMany({
+        where: { secao_padrao_id: { not: null } },
+        data: { secao_padrao_id: null },
+      });
+      await tx.secaoDePara.deleteMany({});
+      return colaboradores;
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Base de colaboradores limpa com sucesso. ${result.count} registros apagados.`,
     });
   } catch (error) {
     console.error('Erro ao limpar base de colaboradores:', error);
@@ -21,7 +30,5 @@ export async function POST() {
       { success: false, error: 'Erro ao limpar a base de dados de colaboradores.' },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }

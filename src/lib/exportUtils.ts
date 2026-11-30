@@ -731,7 +731,7 @@ export async function exportAtestadosToPDF(atestados: AtestadoExport[]) {
   const logoBase64 = await getPremierLogoBase64();
   const doc = new jsPDF({ orientation: 'landscape' });
 
-  addPremierPDFHeader(
+  const startY = addPremierPDFHeader(
     doc, logoBase64,
     'HISTÓRICO DE LANÇAMENTOS DE ATESTADOS MÉDICOS',
     `Total: ${formatNum(atestados.length)} registros | Emitido em: ${nowLabel()}`,
@@ -739,7 +739,7 @@ export async function exportAtestadosToPDF(atestados: AtestadoExport[]) {
   );
 
   autoTable(doc, {
-    startY: 40,
+    startY,
     head: [['#', 'Colaborador', 'CPF', 'Seção', 'Início', 'Fim', 'Retorno', 'Dias', 'CID', 'Tipo']],
     body: atestados.map((a, i) => [
       i + 1,
@@ -775,7 +775,7 @@ export async function exportAtestadosToPDF(atestados: AtestadoExport[]) {
       8: { cellWidth: 16, halign: 'center' },
       9: { cellWidth: 51 },
     },
-    margin: { left: 14, right: 14, top: 40, bottom: 18 },
+    margin: { left: 14, right: 14, top: startY, bottom: 18 },
     didParseCell(data) {
       // Destacar dias ≥ 15 em laranja
       if (data.column.index === 7 && data.section === 'body') {

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { formatDisplayDate } from '@/lib/dateUtils';
+import { formatDisplayDate, getCurrentYearDateBounds } from '@/lib/dateUtils';
 import { CidDetailModal } from '@/components/CidDetailModal';
 import { SituacaoMultiSelect } from '@/components/SituacaoMultiSelect';
 import {
@@ -76,8 +76,9 @@ export default function AnaliseGerencialPage() {
   }, [cidSearchQuery]);
 
   // Filtros idênticos ao Dashboard
-  const [dataInicio, setDataInicio] = useState('2026-01-01');
-  const [dataFim, setDataFim] = useState('2026-09-30');
+  const { defaultStart, defaultEnd } = getCurrentYearDateBounds();
+  const [dataInicio, setDataInicio] = useState(defaultStart);
+  const [dataFim, setDataFim] = useState(defaultEnd);
   const activeRequestSeq = useRef(0);
   const [secao, setSecao] = useState('');
   const [secaoQuery, setSecaoQuery] = useState('');
@@ -195,8 +196,9 @@ export default function AnaliseGerencialPage() {
   }, [loadData]);
 
   const handleLimparFiltros = () => {
-    setDataInicio('2026-01-01');
-    setDataFim('2026-09-30');
+    const bounds = getCurrentYearDateBounds();
+    setDataInicio(bounds.defaultStart);
+    setDataFim(bounds.defaultEnd);
     setSecao('');
     setSecaoQuery('');
     setSituacoes(['TODOS']);
@@ -218,7 +220,7 @@ export default function AnaliseGerencialPage() {
 
   const handleExportExcel = () => {
     if (!data) return;
-    const label = `${dataInicio || '2026-01-01'} a ${dataFim || '2026-07-31'}`;
+    const label = `${dataInicio || defaultStart} a ${dataFim || defaultEnd}`;
     if (activeTab === 'resumo') {
       exportAnaliseResumoToExcel(data.resumo, label);
     } else if (activeTab === 'detalhamento') {
@@ -230,7 +232,7 @@ export default function AnaliseGerencialPage() {
 
   const handleExportPDF = async () => {
     if (!data?.detalhamentoCids) return;
-    const label = `${dataInicio || '2026-01-01'} a ${dataFim || '2026-07-31'}`;
+    const label = `${dataInicio || defaultStart} a ${dataFim || defaultEnd}`;
     await exportAnaliseCidsToPDF(data.detalhamentoCids.grupos, data.detalhamentoCids.totalOcorrencias, label);
   };
 

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
-import { parseISO, differenceInDays, addDays, format } from 'date-fns';
+import { getAuth, requireAdmin } from '@/lib/auth';
+import { differenceInCalendarDays, addDays } from 'date-fns';
 import { Prisma } from '@prisma/client';
+import { parseIsoDateUtcNoon } from '@/lib/dateUtils';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getAuth();
@@ -44,8 +45,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   const { id: idStr } = await params;
   const id = parseInt(idStr);
@@ -58,20 +59,23 @@ export async function PUT(
     return NextResponse.json({ error: 'Data de início e data de fim são obrigatórias' }, { status: 400 });
   }
 
-  const inicio = parseISO(data_inicio);
-  const fim = parseISO(data_fim);
+  const inicio = parseIsoDateUtcNoon(data_inicio);
+  const fim = parseIsoDateUtcNoon(data_fim);
 
-  if (isNaN(inicio.getTime()) || isNaN(fim.getTime())) {
+  if (!inicio || !fim) {
     return NextResponse.json({ error: 'Formato de data inválido' }, { status: 400 });
   }
 
   if (fim < inicio) {
-    return NextResponse.json({ error: 'Data de término não pode ser anterior à data de início' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Data de término não pode ser anterior à data de início' },
+      { status: 400 }
+    );
   }
 
-  const diasAfastado = differenceInDays(fim, inicio) + 1;
+  const diasAfastado = differenceInCalendarDays(fim, inicio) + 1;
   const dataRetorno = addDays(fim, 1);
-  const mesCompetencia = format(inicio, 'yyyy-MM');
+  const mesCompetencia = inicio.toISOString().slice(0, 7);
 
   try {
     const atestado = await prisma.atestado.update({
@@ -81,10 +85,10 @@ export async function PUT(
         data_fim: fim,
         data_retorno: dataRetorno,
         dias_afastado: diasAfastado,
-        cid: cid ? cid.trim().toUpperCase() : null,
+        cid: cid ? String(cid).trim().toUpperCase() : null,
         tipo_atestado: tipo_atestado || null,
         mes_competencia: mesCompetencia,
-        observacoes: observacoes ? observacoes.trim() : null,
+        observacoes: observacoes ? String(observacoes).trim() : null,
       },
       include: {
         colaborador: { include: { secao_padrao: true } },
@@ -102,11 +106,11 @@ export async function PUT(
 }
 
 export async function DELETE(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   const { id: idStr } = await params;
   const id = parseInt(idStr);

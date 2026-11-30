@@ -17,6 +17,7 @@ import { TendenciaFinanceiraChart } from '@/components/TendenciaFinanceiraChart'
 interface KPIs {
   totalPerdaDiurna: number;
   totalPerdaNoturna: number;
+  totalCenarioNoturno?: number;
   totalDias: number;
   totalAtestados: number;
   semTarifa: number;
@@ -174,7 +175,9 @@ function FinanceiroDashboardContent() {
   }
 
   const maxDiurno = Math.max(...porMes.map(m => m.perdaDiurna), 1);
-  const totalNoturno = porMes.reduce((s, m) => s + m.perdaNoturna, 0);
+  const baseDiurna = kpis?.totalPerdaDiurna ?? 0;
+  const cenarioNoturno = kpis?.totalCenarioNoturno ?? porMes.reduce((s, m) => s + (m.perdaNoturna || m.perdaDiurna), 0);
+  const pctAcrescimoNoturno = baseDiurna > 0 ? Math.max(0, ((cenarioNoturno - baseDiurna) / baseDiurna) * 100) : 0;
 
   return (
     <div className="page-content">
@@ -300,18 +303,18 @@ function FinanceiroDashboardContent() {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1e3a8a' }}>
-                    Potencial Máximo
+                    Potencial Máximo (Noturno)
                   </span>
                   <div className="arrow-circle-btn" style={{ background: '#dbe2fe', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
                     <ArrowUpRight size={15} />
                   </div>
                 </div>
                 <div style={{ fontSize: '26px', fontWeight: 800, color: '#172554', lineHeight: 1.1, marginBottom: '6px' }}>
-                  {fmt((kpis?.totalPerdaDiurna ?? 0) + totalNoturno)}
+                  {fmt(cenarioNoturno)}
                 </div>
               </div>
               <div style={{ fontSize: '11.5px', color: '#2563eb', fontWeight: 600 }}>
-                Com noturno (+{((totalNoturno / Math.max(kpis?.totalPerdaDiurna ?? 1, 1)) * 100).toFixed(0)}%)
+                Cenário turno noturno (+{pctAcrescimoNoturno.toFixed(0)}% vs diurno)
               </div>
             </div>
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
+import { getAuth, requireAdmin } from '@/lib/auth';
 import * as XLSX from 'xlsx';
 
 // Mapeamento de nomes de colunas (tolerante a variações de capitalização e espaços)
@@ -141,8 +141,8 @@ function parseSituacao(value: unknown): string {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   try {
     const formData = await request.formData();
@@ -321,7 +321,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const session = await getAuth();
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 

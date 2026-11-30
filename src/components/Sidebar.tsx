@@ -75,31 +75,26 @@ const navItems: NavSection[] = [
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
+  pendingCount?: number;
+  pendingCidCount?: number;
 }
 
-export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
+export default function Sidebar({
+  collapsed,
+  onToggle,
+  pendingCount = 0,
+  pendingCidCount = 0,
+}: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [pendingCount, setPendingCount] = useState(0);
-  const [pendingCidCount, setPendingCidCount] = useState(0);
   const [acessoFinanceiro, setAcessoFinanceiro] = useState(false);
 
   useEffect(() => {
-    fetch('/api/secoes?pendentes=true')
-      .then(r => r.json())
-      .then(data => setPendingCount(Array.isArray(data) ? data.length : 0))
-      .catch(() => {});
-
-    fetch('/api/cids/pendentes')
-      .then(r => r.json())
-      .then(data => setPendingCidCount(Array.isArray(data) ? data.length : 0))
-      .catch(() => {});
-
     fetch('/api/financeiro/acesso')
       .then(r => r.json())
       .then(data => setAcessoFinanceiro(data.acesso === true))
       .catch(() => {});
-  }, [pathname]);
+  }, []);
 
   return (
     <div className={`sidebar ${collapsed ? 'collapsed' : ''}`}>

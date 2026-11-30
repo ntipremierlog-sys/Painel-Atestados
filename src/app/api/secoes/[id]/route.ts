@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import { Prisma } from '@prisma/client';
 
 export const dynamic = 'force-dynamic';
@@ -9,8 +9,8 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   try {
     const { id: idStr } = await params;
@@ -43,11 +43,11 @@ export async function PUT(
 }
 
 export async function DELETE(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   try {
     const { id: idStr } = await params;
@@ -57,13 +57,18 @@ export async function DELETE(
       return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     }
 
-    // Desvincular colaboradores primeiro
-    await prisma.colaborador.updateMany({
-      where: { secao_padrao_id: id },
-      data: { secao_padrao_id: null },
+    await prisma.$transaction(async (tx) => {
+      // Desvincular colaboradores e tarifas de faturamento antes de excluir
+      await tx.colaborador.updateMany({
+        where: { secao_padrao_id: id },
+        data: { secao_padrao_id: null },
+      });
+      await tx.tarifaFaturamento.updateMany({
+        where: { secao_padrao_id: id },
+        data: { secao_padrao_id: null },
+      });
+      await tx.secaoDePara.delete({ where: { id } });
     });
-
-    await prisma.secaoDePara.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
   } catch (error) {

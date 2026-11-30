@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuth } from '@/lib/auth';
 import { format } from 'date-fns';
-import { parseSituacaoParam } from '@/lib/situacaoHelper';
+import { Prisma } from '@prisma/client';
+import { buildColaboradorFilter } from '@/lib/situacaoHelper';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,86 +12,51 @@ export async function GET(request: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
-
-  // Buscar competências/meses disponíveis no banco para popular os filtros da UI
-  const competenciasBanco = await prisma.atestado.groupBy({
-    by: ['mes_competencia'],
-    _count: { id: true },
-    orderBy: { mes_competencia: 'desc' },
-  });
-
-  const mesesDisponiveis = competenciasBanco.map(c => c.mes_competencia).filter(Boolean);
-
   let dataInicioStr = searchParams.get('dataInicio');
   let dataFimStr = searchParams.get('dataFim');
 
-  // Se datas não foram passadas, faz fallback para o período completo disponível
+  // Só aguarda competências antes se as datas não vieram na URL; caso contrário roda tudo em paralelo
+  let mesesDisponiveisPre: string[] | null = null;
   if (!dataInicioStr || !dataFimStr) {
-    const minMes = mesesDisponiveis[mesesDisponiveis.length - 1] || `${new Date().getFullYear()}-01`;
-    const maxMes = mesesDisponiveis[0] || format(new Date(), 'yyyy-MM');
+    const competenciasBanco = await prisma.atestado.groupBy({
+      by: ['mes_competencia'],
+      _count: { id: true },
+      orderBy: { mes_competencia: 'desc' },
+    });
+    mesesDisponiveisPre = competenciasBanco.map(c => c.mes_competencia).filter(Boolean);
+
+    const minMes = mesesDisponiveisPre[mesesDisponiveisPre.length - 1] || `${new Date().getFullYear()}-01`;
+    const maxMes = mesesDisponiveisPre[0] || format(new Date(), 'yyyy-MM');
     const [y, m] = maxMes.split('-');
 
-    if (!dataInicioStr) {
-      dataInicioStr = `${minMes}-01`;
-    }
-
+    if (!dataInicioStr) dataInicioStr = `${minMes}-01`;
     if (!dataFimStr) {
-      // último dia do mês mais recente
-      const end = new Date(parseInt(y), parseInt(m), 0);
-      dataFimStr = format(end, 'yyyy-MM-dd');
+      const end = new Date(Date.UTC(parseInt(y), parseInt(m), 0));
+      dataFimStr = end.toISOString().slice(0, 10);
     }
   }
 
   const secao = searchParams.get('secao') || '';
-  const { filterActive, situacoesFiltro, hasAtivo } = (() => {
-    const parsed = parseSituacaoParam(searchParams.get('situacao'));
-    return { filterActive: parsed.filterActive, situacoesFiltro: parsed.situacoes, hasAtivo: parsed.hasAtivo };
-  })();
+  const situacaoParam = searchParams.get('situacao');
 
-  // Calcular intervalo de datas usando UTC para evitar shifts de fuso horário
   const [sy, sm, sd] = dataInicioStr.split('-');
   const dataInicioPeriodo = new Date(Date.UTC(parseInt(sy), parseInt(sm) - 1, parseInt(sd), 0, 0, 0, 0));
 
   const [ey, em, ed] = dataFimStr.split('-');
   const dataFimPeriodo = new Date(Date.UTC(parseInt(ey), parseInt(em) - 1, parseInt(ed), 23, 59, 59, 999));
 
-  // Filtros de Colaborador
-  const whereColaborador: Record<string, unknown> = {};
+  const whereColaborador = buildColaboradorFilter({
+    situacaoParam,
+    secao,
+    dataInicioPeriodo,
+  });
 
-  if (filterActive && situacoesFiltro.length > 0) {
-    // Aplica filtro de situação: 1 valor = match exato, múltiplos = IN
-    whereColaborador.situacao = situacoesFiltro.length === 1
-      ? situacoesFiltro[0]
-      : { in: situacoesFiltro };
+  const whereAtestado: Prisma.AtestadoWhereInput = {
+    data_inicio: { gte: dataInicioPeriodo, lte: dataFimPeriodo },
+    ...(Object.keys(whereColaborador).length > 0 ? { colaborador: whereColaborador } : {}),
+  };
 
-    // Se ATIVO está na seleção (diretamente ou via expansão de variantes),
-    // também garante que colaboradores demitidos ANTES do início do período
-    // não sejam incluídos — regra aplicada independente da qtd de situações.
-    if (hasAtivo) {
-      whereColaborador.OR = [
-        { data_demissao: null },
-        { data_demissao: { gte: dataInicioPeriodo } }
-      ];
-    }
-  }
-
-  if (secao) {
-    const secaoCondition = [
-      { secao_padrao: { secao_padrao: { contains: secao, mode: 'insensitive' } } },
-      { secao_bruta_atual: { contains: secao, mode: 'insensitive' } }
-    ];
-    if (whereColaborador.OR) {
-      whereColaborador.AND = [
-        { OR: whereColaborador.OR },
-        { OR: secaoCondition }
-      ];
-      delete whereColaborador.OR;
-    } else {
-      whereColaborador.OR = secaoCondition;
-    }
-  }
-
-  // Calcular lista de meses/competências abrangidos no período
+  // Calcular lista de meses abrangidos no período
   const startYear = parseInt(dataInicioStr.slice(0, 4));
   const startMonth = parseInt(dataInicioStr.slice(5, 7));
   const endYear = parseInt(dataFimStr.slice(0, 4));
@@ -99,10 +65,8 @@ export async function GET(request: NextRequest) {
   const mesesPeriodo: string[] = [];
   let currY = startYear;
   let currM = startMonth;
-
   while (currY < endYear || (currY === endYear && currM <= endMonth)) {
-    const mStr = `${currY}-${String(currM).padStart(2, '0')}`;
-    mesesPeriodo.push(mStr);
+    mesesPeriodo.push(`${currY}-${String(currM).padStart(2, '0')}`);
     currM++;
     if (currM > 12) {
       currM = 1;
@@ -110,17 +74,23 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Filtro de Atestado com limites UTC exatos (elimina double-counting entre meses)
-  const whereAtestado: Record<string, unknown> = {
-    data_inicio: { gte: dataInicioPeriodo, lte: dataFimPeriodo }
-  };
-
-  if (Object.keys(whereColaborador).length > 0) {
-    whereAtestado.colaborador = whereColaborador;
-  }
-
-  // ── KPIs via agregação SQL (não carrega todos os registros em memória) ──
-  const [kpiAggregate, colabsUnicosResult] = await Promise.all([
+  // Onda 1: Executa todas as consultas independentes em paralelo (reduz ~9 round-trips para 1)
+  const [
+    competenciasBanco,
+    kpiAggregate,
+    colabsGroupRaw,
+    rankingCidRaw,
+    atestadosPeriodo,
+    allSecoesDePara,
+    situacoesBanco,
+  ] = await Promise.all([
+    mesesDisponiveisPre
+      ? Promise.resolve(null)
+      : prisma.atestado.groupBy({
+          by: ['mes_competencia'],
+          _count: { id: true },
+          orderBy: { mes_competencia: 'desc' },
+        }),
     prisma.atestado.aggregate({
       where: whereAtestado,
       _count: { id: true },
@@ -130,132 +100,120 @@ export async function GET(request: NextRequest) {
       by: ['colaborador_id'],
       where: whereAtestado,
       _count: { id: true },
+      _sum: { dias_afastado: true },
+      orderBy: { _count: { id: 'desc' } },
+    }),
+    prisma.atestado.groupBy({
+      by: ['cid'],
+      where: whereAtestado,
+      _count: { id: true },
+      _sum: { dias_afastado: true },
+      orderBy: { _count: { id: 'desc' } },
+      take: 10,
+    }),
+    prisma.atestado.findMany({
+      where: whereAtestado,
+      select: {
+        dias_afastado: true,
+        data_inicio: true,
+        colaborador: {
+          select: {
+            secao_padrao_id: true,
+            secao_bruta_atual: true,
+          },
+        },
+      },
+    }),
+    prisma.secaoDePara.findMany({
+      select: { id: true, secao_padrao: true },
+    }),
+    prisma.colaborador.groupBy({
+      by: ['situacao'],
+      _count: { id: true },
     }),
   ]);
+
+  const mesesDisponiveis =
+    mesesDisponiveisPre ||
+    (competenciasBanco || []).map(c => c.mes_competencia).filter(Boolean);
+
+  const secaoPadraoById = new Map<number, string>();
+  const distinctSecoesSet = new Set<string>();
+  allSecoesDePara.forEach(s => {
+    secaoPadraoById.set(s.id, s.secao_padrao);
+    if (s.secao_padrao) distinctSecoesSet.add(s.secao_padrao);
+  });
+  const secoesList = Array.from(distinctSecoesSet).sort((a, b) => a.localeCompare(b));
 
   const totalAtestados = kpiAggregate._count.id;
   const totalDiasAfastado = kpiAggregate._sum.dias_afastado ?? 0;
   const mediaDiasPorAtestado = totalAtestados > 0 ? (totalDiasAfastado / totalAtestados).toFixed(1) : '0';
-  const totalColabsAfastados = colabsUnicosResult.length;
+  const totalColabsAfastados = colabsGroupRaw.length;
   const totalHorasAfastadas = totalDiasAfastado * 8;
 
-  // ── Rankings via SQL groupBy — 100% dos registros, sem limite de memória ──
+  const rankingColabTop10 = colabsGroupRaw.slice(0, 10);
 
-  // Ranking CID via groupBy do Prisma (suporta whereAtestado completo)
-  const rankingCidRaw = await prisma.atestado.groupBy({
-    by: ['cid'],
-    where: whereAtestado,
-    _count: { id: true },
-    _sum: { dias_afastado: true },
-    orderBy: { _count: { id: 'desc' } },
-    take: 10,
-  });
+  // Agregações 100% consistentes com whereAtestado (sem divergência de filtros e sem dupla contagem entre meses)
+  const secaoStats = new Map<string, { total: number; dias: number }>();
+  const incidenciaPorDiaMap = new Map<number, number>();
+  const tendenciaMap = new Map<string, { atestados: number; dias: number }>();
 
-  // Ranking Colaboradores via groupBy do Prisma
-  const rankingColabRaw = await prisma.atestado.groupBy({
-    by: ['colaborador_id'],
-    where: whereAtestado,
-    _count: { id: true },
-    _sum: { dias_afastado: true },
-    orderBy: { _count: { id: 'desc' } },
-    take: 10,
-  });
+  for (const a of atestadosPeriodo) {
+    const secName =
+      (a.colaborador.secao_padrao_id ? secaoPadraoById.get(a.colaborador.secao_padrao_id) : null) ||
+      a.colaborador.secao_bruta_atual ||
+      'Sem Seção';
+    const curSec = secaoStats.get(secName) || { total: 0, dias: 0 };
+    curSec.total += 1;
+    curSec.dias += a.dias_afastado;
+    secaoStats.set(secName, curSec);
 
-  // Top Seções via $queryRaw (JOIN com SecaoDePara)
-  // Aplica filtro de situação diretamente na query SQL quando necessário
-  let topSecoesRaw: { secao: string; total: bigint; dias: bigint }[];
-  if (filterActive && situacoesFiltro.length > 0) {
-    if (situacoesFiltro.length === 1) {
-      topSecoesRaw = await prisma.$queryRaw<{ secao: string; total: bigint; dias: bigint }[]>`
-        SELECT
-          COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção') AS secao,
-          COUNT(a.id)::bigint AS total,
-          SUM(a.dias_afastado)::bigint AS dias
-        FROM "Atestado" a
-        INNER JOIN "Colaborador" c ON c.id = a.colaborador_id
-        LEFT JOIN "SecaoDePara" sp ON sp.id = c."secao_padrao_id"
-        WHERE a.data_inicio >= ${dataInicioPeriodo}
-          AND a.data_inicio <= ${dataFimPeriodo}
-          AND c.situacao = ${situacoesFiltro[0]}
-        GROUP BY COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção')
-        ORDER BY total DESC
-        LIMIT 8
-      `;
-    } else {
-      topSecoesRaw = await prisma.$queryRaw<{ secao: string; total: bigint; dias: bigint }[]>`
-        SELECT
-          COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção') AS secao,
-          COUNT(a.id)::bigint AS total,
-          SUM(a.dias_afastado)::bigint AS dias
-        FROM "Atestado" a
-        INNER JOIN "Colaborador" c ON c.id = a.colaborador_id
-        LEFT JOIN "SecaoDePara" sp ON sp.id = c."secao_padrao_id"
-        WHERE a.data_inicio >= ${dataInicioPeriodo}
-          AND a.data_inicio <= ${dataFimPeriodo}
-          AND c.situacao = ANY(${situacoesFiltro})
-        GROUP BY COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção')
-        ORDER BY total DESC
-        LIMIT 8
-      `;
-    }
-  } else {
-    topSecoesRaw = await prisma.$queryRaw<{ secao: string; total: bigint; dias: bigint }[]>`
-      SELECT
-        COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção') AS secao,
-        COUNT(a.id)::bigint AS total,
-        SUM(a.dias_afastado)::bigint AS dias
-      FROM "Atestado" a
-      INNER JOIN "Colaborador" c ON c.id = a.colaborador_id
-      LEFT JOIN "SecaoDePara" sp ON sp.id = c."secao_padrao_id"
-      WHERE a.data_inicio >= ${dataInicioPeriodo}
-        AND a.data_inicio <= ${dataFimPeriodo}
-      GROUP BY COALESCE(sp."secao_padrao", c."secao_bruta_atual", 'Sem Seção')
-      ORDER BY total DESC
-      LIMIT 8
-    `;
+    const dow = a.data_inicio.getUTCDay();
+    incidenciaPorDiaMap.set(dow, (incidenciaPorDiaMap.get(dow) || 0) + 1);
+
+    const mStr = a.data_inicio.toISOString().slice(0, 7);
+    const curMes = tendenciaMap.get(mStr) || { atestados: 0, dias: 0 };
+    curMes.atestados += 1;
+    curMes.dias += a.dias_afastado;
+    tendenciaMap.set(mStr, curMes);
   }
 
-  // Incidência por dia da semana via $queryRaw
-  const incidenciaDiaSemanaRaw = await prisma.$queryRaw<{ dia_semana: number; total: bigint }[]>`
-    SELECT EXTRACT(DOW FROM data_inicio AT TIME ZONE 'UTC')::int AS dia_semana,
-           COUNT(id)::bigint AS total
-    FROM "Atestado"
-    WHERE data_inicio >= ${dataInicioPeriodo}
-      AND data_inicio <= ${dataFimPeriodo}
-    GROUP BY dia_semana
-    ORDER BY dia_semana
-  `;
+  const topSecoes = Array.from(secaoStats.entries())
+    .map(([sec, st]) => ({ secao: sec, total: st.total, dias: st.dias }))
+    .sort((a, b) => b.total - a.total || b.dias - a.dias)
+    .slice(0, 8);
 
-  // Formatar topSecoes
-  const topSecoes = topSecoesRaw.map(r => ({
-    secao: r.secao,
-    total: Number(r.total),
-    dias: Number(r.dias),
-  }));
-
-  // Formatar rankingCID
   const rankingCID = rankingCidRaw.map(r => ({
     cid: r.cid || 'Sem CID',
     total: r._count.id,
     dias: r._sum.dias_afastado ?? 0,
   }));
 
-  // Buscar nomes dos colaboradores do ranking
-  const colabIds = rankingColabRaw.map(r => r.colaborador_id);
-  const colabsDetalhes = colabIds.length > 0
-    ? await prisma.colaborador.findMany({
-        where: { id: { in: colabIds } },
-        select: {
-          id: true,
-          nome: true,
-          secao_padrao: { select: { secao_padrao: true } },
-          secao_bruta_atual: true,
-        },
-      })
-    : [];
-  const colabsMap = new Map(colabsDetalhes.map(c => [c.id, c]));
+  // Onda 2: Detalhes dos Top 10 colaboradores e catálogo dos Top 10 CIDs em paralelo
+  const colabIds = rankingColabTop10.map(r => r.colaborador_id);
+  const cidsNoRanking = rankingCID.map(c => c.cid).filter(c => c !== 'Sem CID');
 
-  const rankingColaboradores = rankingColabRaw.map(r => {
+  const [colabsDetalhes, cidsRef] = await Promise.all([
+    colabIds.length > 0
+      ? prisma.colaborador.findMany({
+          where: { id: { in: colabIds } },
+          select: {
+            id: true,
+            nome: true,
+            secao_padrao: { select: { secao_padrao: true } },
+            secao_bruta_atual: true,
+          },
+        })
+      : Promise.resolve([]),
+    cidsNoRanking.length > 0
+      ? prisma.cid10Referencia.findMany({
+          where: { codigo: { in: cidsNoRanking } },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const colabsMap = new Map(colabsDetalhes.map(c => [c.id, c]));
+  const rankingColaboradores = rankingColabTop10.map(r => {
     const c = colabsMap.get(r.colaborador_id);
     return {
       id: r.colaborador_id,
@@ -266,22 +224,11 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  // Formatar incidência por dia da semana
   const diasSemanaNomes = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-  const incidenciaPorDiaMap = new Map<number, number>();
-  incidenciaDiaSemanaRaw.forEach(r => {
-    incidenciaPorDiaMap.set(r.dia_semana, Number(r.total));
-  });
   const incidenciaPorDia = diasSemanaNomes.map((dia, i) => ({
     dia,
     total: incidenciaPorDiaMap.get(i) ?? 0,
   }));
-
-  // Tendência do período selecionado — agrupando por mes_competencia
-  const atestadosTendencia = await prisma.atestado.findMany({
-    where: whereAtestado,
-    select: { id: true, dias_afastado: true, mes_competencia: true, data_inicio: true },
-  });
 
   const MESES_PTBR = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   function formatMesPtBR(mStr: string): string {
@@ -292,40 +239,18 @@ export async function GET(request: NextRequest) {
     return `${mesNome}/${anoShort}`;
   }
 
-  const tendencia = mesesPeriodo.map((m) => {
-    const atestMes = atestadosTendencia.filter(a => {
-      const mStr = a.data_inicio.toISOString().slice(0, 7);
-      return mStr === m || a.mes_competencia === m;
-    });
+  const tendencia = mesesPeriodo.map(m => {
+    const st = tendenciaMap.get(m);
     return {
       mes: m,
       label: formatMesPtBR(m),
-      atestados: atestMes.length,
-      dias: atestMes.reduce((acc, item) => acc + item.dias_afastado, 0),
+      atestados: st?.atestados ?? 0,
+      dias: st?.dias ?? 0,
     };
   });
 
-  // Buscar opções de seções para os filtros da UI
-  const secoesCadastradas = await prisma.secaoDePara.findMany({
-    select: { secao_padrao: true },
-    distinct: ['secao_padrao'],
-    orderBy: { secao_padrao: 'asc' }
-  });
-
-  // Buscar situações disponíveis
-  const situacoesBanco = await prisma.colaborador.groupBy({
-    by: ['situacao'],
-    _count: { id: true },
-  });
   const situacoes = situacoesBanco.map(s => s.situacao).filter(Boolean).sort();
 
-  // Buscar catálogo de CIDs apenas para os CIDs presentes no ranking (payload menor)
-  const cidsNoRanking = rankingCID.map(c => c.cid).filter(c => c !== 'Sem CID');
-  const cidsRef = cidsNoRanking.length > 0
-    ? await prisma.cid10Referencia.findMany({
-        where: { codigo: { in: cidsNoRanking } },
-      })
-    : [];
   const cidCatalog: Record<string, { codigo: string; descricao: string; grupo: string }> = {};
   cidsRef.forEach(c => {
     cidCatalog[c.codigo] = { codigo: c.codigo, descricao: c.descricao, grupo: c.grupo };
@@ -334,7 +259,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     dataInicioSelecionada: dataInicioStr,
     dataFimSelecionada: dataFimStr,
-    // Rankings agora usam SQL groupBy direto — sempre 100% dos registros, sem truncamento
     rankingTruncado: false,
     rankingLimite: null,
     cards: {
@@ -357,9 +281,9 @@ export async function GET(request: NextRequest) {
     filtros: {
       dataInicio: dataInicioStr,
       dataFim: dataFimStr,
-      secoes: secoesCadastradas.map(s => s.secao_padrao),
+      secoes: secoesList,
       mesesDisponiveis,
       situacoes,
-    }
+    },
   });
 }

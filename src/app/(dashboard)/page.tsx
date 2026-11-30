@@ -11,6 +11,7 @@ import {
   FileText, Calendar, MapPin, Activity, TrendingUp, Filter, RotateCcw, Download, Users, Clock, AlertTriangle, Stethoscope, Search, X, ArrowUpRight, Plus
 } from 'lucide-react';
 import { SituacaoMultiSelect } from '@/components/SituacaoMultiSelect';
+import { getCurrentYearDateBounds } from '@/lib/dateUtils';
 
 const COLORS = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0284c7', '#e11d48', '#10b981'];
 
@@ -96,8 +97,9 @@ const CustomTendenciaTooltip = ({ active, payload, label }: any) => {
 
 
 export default function DashboardPage() {
-  const [dataInicio, setDataInicio] = useState('2026-01-01');
-  const [dataFim, setDataFim] = useState('2026-09-30');
+  const { defaultStart, defaultEnd } = getCurrentYearDateBounds();
+  const [dataInicio, setDataInicio] = useState(defaultStart);
+  const [dataFim, setDataFim] = useState(defaultEnd);
   const activeRequestSeq = useRef(0);
   const [secao, setSecao] = useState('');
   const [situacoes, setSituacoes] = useState<string[]>(['TODOS']);
@@ -217,8 +219,9 @@ export default function DashboardPage() {
   }, [fetchDashboard]);
 
   const handleLimparFiltros = () => {
-    setDataInicio('2026-01-01');
-    setDataFim('2026-09-30');
+    const bounds = getCurrentYearDateBounds();
+    setDataInicio(bounds.defaultStart);
+    setDataFim(bounds.defaultEnd);
     setSecao('');
     setSecaoQuery('');
     setSituacoes(['TODOS']);

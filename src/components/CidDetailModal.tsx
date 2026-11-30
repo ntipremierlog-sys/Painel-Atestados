@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Stethoscope, X, FileText, Activity, HeartPulse, CheckCircle2 } from 'lucide-react';
-import { getGrupoOmsFromCidCode } from '@/lib/cidSync';
+import { getGrupoOmsFromCidCode } from '@/lib/cidUtils';
 
 interface CidDetailModalProps {
   cidCode: string | null;

@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { password } = await req.json();
-  if (!password) {
+  if (!password || typeof password !== 'string') {
     return NextResponse.json({ error: 'Senha/PIN não informado' }, { status: 400 });
   }
 
@@ -22,9 +22,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Acesso não autorizado' }, { status: 403 });
   }
 
-  // Permite a senha do usuário cadastrada no banco OU o PIN padrão 2026 / 1234
   const isUserPasswordMatch = await bcrypt.compare(password, user.password);
-  const isPinMatch = password === '2026' || password === '1234' || password === user.username;
+  const configuredPin = process.env.FINANCEIRO_PIN?.trim();
+  const isPinMatch = Boolean(configuredPin && password === configuredPin);
 
   if (isUserPasswordMatch || isPinMatch) {
     return NextResponse.json({ ok: true, message: 'Acesso liberado' });

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
-import { addDays, differenceInDays, format, parseISO } from 'date-fns';
-import { parseSituacaoParam } from '@/lib/situacaoHelper';
+import { getAuth, requireAdmin } from '@/lib/auth';
+import { addDays, differenceInCalendarDays } from 'date-fns';
+import { Prisma } from '@prisma/client';
+import { buildColaboradorFilter } from '@/lib/situacaoHelper';
 import { buildColaboradorSearchConditions } from '@/lib/searchHelper';
+import { parseIsoDateUtcNoon } from '@/lib/dateUtils';
 
 export async function GET(request: NextRequest) {
   const session = await getAuth();
@@ -20,18 +22,20 @@ export async function GET(request: NextRequest) {
   const page = parseInt(searchParams.get('page') || '1');
   const limit = parseInt(searchParams.get('limit') || '50');
 
-  const where: Record<string, unknown> = {};
+  const where: Prisma.AtestadoWhereInput = {};
 
   if (colaboradorId) where.colaborador_id = parseInt(colaboradorId);
   if (cid) where.cid = { contains: cid.trim().toUpperCase(), mode: 'insensitive' };
   if (mesCompetencia) where.mes_competencia = mesCompetencia;
 
+  let dataInicioPeriodo: Date | undefined;
   if (dataInicio || dataFim) {
-    const dateFilter: Record<string, unknown> = {};
+    const dateFilter: Prisma.DateTimeFilter = {};
     if (dataInicio) {
       const [sy, sm, sd] = dataInicio.split('-');
       if (sy && sm && sd) {
-        dateFilter.gte = new Date(Date.UTC(parseInt(sy), parseInt(sm) - 1, parseInt(sd), 0, 0, 0, 0));
+        dataInicioPeriodo = new Date(Date.UTC(parseInt(sy), parseInt(sm) - 1, parseInt(sd), 0, 0, 0, 0));
+        dateFilter.gte = dataInicioPeriodo;
       }
     }
     if (dataFim) {
@@ -45,8 +49,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Combined Colaborador filter (search + secao + situacao)
-  const colabConditions: Record<string, unknown>[] = [];
+  const colabConditions: Prisma.ColaboradorWhereInput[] = [];
 
   if (search.trim()) {
     const searchConditions = buildColaboradorSearchConditions(search);
@@ -55,22 +58,13 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  if (secao.trim()) {
-    colabConditions.push({
-      OR: [
-        { secao_padrao: { secao_padrao: { contains: secao.trim(), mode: 'insensitive' } } },
-        { secao_bruta_atual: { contains: secao.trim(), mode: 'insensitive' } },
-      ],
-    });
-  }
-
-  const { filterActive, situacoes } = parseSituacaoParam(searchParams.get('situacao'));
-  if (filterActive && situacoes.length > 0) {
-    if (situacoes.length === 1) {
-      colabConditions.push({ situacao: situacoes[0] });
-    } else {
-      colabConditions.push({ situacao: { in: situacoes } });
-    }
+  const baseColabFilter = buildColaboradorFilter({
+    situacaoParam: searchParams.get('situacao'),
+    secao,
+    dataInicioPeriodo,
+  });
+  if (Object.keys(baseColabFilter).length > 0) {
+    colabConditions.push(baseColabFilter);
   }
 
   if (colabConditions.length === 1) {
@@ -85,8 +79,8 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         colaborador: {
-          include: { secao_padrao: true }
-        }
+          include: { secao_padrao: true },
+        },
       },
       orderBy: { data_inicio: 'desc' },
       skip: (page - 1) * limit,
@@ -98,47 +92,53 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { session, errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   const body = await request.json();
   const { colaborador_id, data_inicio, data_fim, cid, tipo_atestado, observacoes } = body;
 
   if (!colaborador_id || !data_inicio || !data_fim) {
-    return NextResponse.json({ error: 'Campos obrigatórios: colaborador_id, data_inicio, data_fim' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Campos obrigatórios: colaborador_id, data_inicio, data_fim' },
+      { status: 400 }
+    );
   }
 
-  const inicio = parseISO(data_inicio);
-  const fim = parseISO(data_fim);
+  const inicio = parseIsoDateUtcNoon(data_inicio);
+  const fim = parseIsoDateUtcNoon(data_fim);
 
-  if (isNaN(inicio.getTime()) || isNaN(fim.getTime())) {
+  if (!inicio || !fim) {
     return NextResponse.json({ error: 'Datas inválidas. Use o formato YYYY-MM-DD.' }, { status: 400 });
   }
 
   if (fim < inicio) {
-    return NextResponse.json({ error: 'A data final não pode ser anterior à data inicial.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'A data final não pode ser anterior à data inicial.' },
+      { status: 400 }
+    );
   }
 
-  const diasAfastado = differenceInDays(fim, inicio) + 1;
+  const diasAfastado = differenceInCalendarDays(fim, inicio) + 1;
   const dataRetorno = addDays(fim, 1);
-  const mesCompetencia = format(inicio, 'yyyy-MM');
+  const mesCompetencia = inicio.toISOString().slice(0, 7);
 
   const atestado = await prisma.atestado.create({
     data: {
-      colaborador_id: parseInt(colaborador_id),
+      colaborador_id: parseInt(String(colaborador_id)),
       data_inicio: inicio,
       data_fim: fim,
       data_retorno: dataRetorno,
       dias_afastado: diasAfastado,
-      cid: cid || null,
+      cid: cid ? String(cid).trim().toUpperCase() : null,
       tipo_atestado: tipo_atestado || null,
       mes_competencia: mesCompetencia,
       observacoes: observacoes || null,
       criado_por: session.user?.name || 'sistema',
     },
     include: {
-      colaborador: { include: { secao_padrao: true } }
-    }
+      colaborador: { include: { secao_padrao: true } },
+    },
   });
 
   return NextResponse.json(atestado, { status: 201 });

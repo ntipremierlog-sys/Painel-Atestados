@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import * as XLSX from 'xlsx';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { differenceInDays, addDays } from 'date-fns';
 
 const COLUMN_MAP: Record<string, string> = {
   // CPF
@@ -124,8 +124,8 @@ function parseExcelDate(value: unknown): Date | null {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   try {
     const formData = await request.formData();
@@ -325,7 +325,7 @@ export async function POST(request: NextRequest) {
               : (differenceInDays(validFimDate, inicioDate) + 1);
 
             const dataRetorno = parseExcelDate(extracted.data_retorno) || addDays(validFimDate, 1);
-            const mesCompetencia = format(inicioDate, 'yyyy-MM');
+            const mesCompetencia = inicioDate.toISOString().slice(0, 7);
 
             await prisma.atestado.create({
               data: {

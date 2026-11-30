@@ -47,8 +47,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const breadcrumb = getBreadcrumb(pathname);
 
-  // Estados dos Alertas e Notificações
+  // Estados dos Alertas e Notificações (compartilhados com a Sidebar para evitar chamadas duplicadas)
   const [alertsCount, setAlertsCount] = useState<number>(0);
+  const [pendingSecsCount, setPendingSecsCount] = useState<number>(0);
+  const [pendingCidsCount, setPendingCidsCount] = useState<number>(0);
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
   const [alertsList, setAlertsList] = useState<Array<{ id: string; title: string; desc: string; type: 'warning' | 'info' | 'danger'; href: string }>>([]);
 
@@ -64,6 +66,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         const pendingSecs = Array.isArray(secRes) ? secRes.length : 0;
         const pendingCids = Array.isArray(cidRes) ? cidRes.length : 0;
 
+        setPendingSecsCount(pendingSecs);
+        setPendingCidsCount(pendingCids);
+
         const list: Array<{ id: string; title: string; desc: string; type: 'warning' | 'info' | 'danger'; href: string }> = [];
 
         if (pendingSecs > 0) {
@@ -72,7 +77,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             title: 'Mapeamento de Seções Pendente',
             desc: `${pendingSecs} seção(ões) bruta(s) aguardando vínculo no De-Para.`,
             type: 'warning',
-            href: '/de-para',
+            href: '/secoes-pendentes',
           });
         }
 
@@ -96,7 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (status === 'authenticated') {
       fetchAlerts();
     }
-  }, [status]);
+  }, [status, pathname]);
 
   // Fechar dropdown ao clicar fora
   useEffect(() => {
@@ -185,7 +190,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={`app-layout ${collapsed ? 'sidebar-collapsed' : ''}`}>
-      <Sidebar collapsed={collapsed} onToggle={handleToggle} />
+      <Sidebar
+        collapsed={collapsed}
+        onToggle={handleToggle}
+        pendingCount={pendingSecsCount}
+        pendingCidCount={pendingCidsCount}
+      />
       <main ref={mainRef} className={`main-content ${collapsed ? 'collapsed' : ''}`}>
         <div className="dashboard-container">
           <div className="dashboard-canvas">

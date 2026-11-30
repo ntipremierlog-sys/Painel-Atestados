@@ -1,15 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuth } from '@/lib/auth';
+import { getGrupoOmsFromCidCode } from '@/lib/cidUtils';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   const session = await getAuth();
   if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
 
   try {
-    // 1. Executar auto-resolução de CIDs pendentes antes de consultar
+    // 1. Executar auto-resolução otimizada de CIDs pendentes
     try {
       const { autoResolvePendingCids } = await import('@/lib/cidSync');
       await autoResolvePendingCids();
@@ -17,14 +18,51 @@ export async function GET(request: NextRequest) {
       console.warn('Erro na auto-resolução de CIDs:', e);
     }
 
-    // 2. Carregar todos os códigos de CID cadastrados na tabela de referência
-    const referenciados = await prisma.cid10Referencia.findMany();
-    const setReferenciados = new Set(referenciados.map(r => r.codigo.toUpperCase().trim()));
+    // 2. Agrupar atestados por CID
+    const atestadosCids = await prisma.atestado.groupBy({
+      by: ['cid'],
+      where: { cid: { not: null } },
+      _count: { id: true },
+      orderBy: { _count: { id: 'desc' } },
+    });
+
+    const validEntries = atestadosCids
+      .map(item => ({
+        raw: (item.cid || '').trim().toUpperCase(),
+        count: item._count.id,
+      }))
+      .filter(
+        x => x.raw && !['-', '0', 'NAO INFORMADO', 'N/A'].includes(x.raw)
+      );
+
+    if (validEntries.length === 0) {
+      return NextResponse.json([]);
+    }
+
+    // 3. Consultar apenas os códigos existentes (sem carregar os 12.560 CIDs da tabela)
+    const rawCodes = validEntries.map(x => x.raw);
+    const exactRefs = await prisma.cid10Referencia.findMany({
+      where: { codigo: { in: rawCodes } },
+      select: { codigo: true },
+    });
+    const setReferenciados = new Set(exactRefs.map(r => r.codigo.toUpperCase().trim()));
+
+    const missingEntries = validEntries.filter(x => !setReferenciados.has(x.raw));
+    if (missingEntries.length === 0) {
+      return NextResponse.json([]);
+    }
+
+    // Só carrega sugestões por prefixo para os que realmente faltam
+    const prefixes = Array.from(new Set(missingEntries.map(x => x.raw.slice(0, 3))));
+    const prefixRefs = await prisma.cid10Referencia.findMany({
+      where: {
+        OR: prefixes.map(p => ({ codigo: { startsWith: p, mode: 'insensitive' as const } })),
+      },
+    });
 
     const mapNoDot = new Map<string, { descricao: string; grupo: string }>();
     const mapCategory3 = new Map<string, { descricao: string; grupo: string }>();
-
-    referenciados.forEach(r => {
+    prefixRefs.forEach(r => {
       const code = r.codigo.toUpperCase().trim();
       const noDot = code.replace('.', '');
       if (!mapNoDot.has(noDot)) mapNoDot.set(noDot, { descricao: r.descricao, grupo: r.grupo });
@@ -33,41 +71,26 @@ export async function GET(request: NextRequest) {
       }
     });
 
-    // 2. Agrupar atestados por CID
-    const atestadosCids = await prisma.atestado.groupBy({
-      by: ['cid'],
-      where: {
-        cid: { not: null },
-      },
-      _count: { id: true },
-      orderBy: { _count: { id: 'desc' } },
+    const pendentes = missingEntries.map(item => {
+      const raw = item.raw;
+      const noDotMatch = mapNoDot.get(raw.replace('.', ''));
+      const catMatch = mapCategory3.get(raw.slice(0, 3));
+
+      return {
+        codigo: raw,
+        ocorrencias: item.count,
+        sugestaoDescricao:
+          noDotMatch?.descricao || catMatch?.descricao || `Diagnóstico referente ao CID ${raw}`,
+        sugestaoGrupo:
+          noDotMatch?.grupo || catMatch?.grupo || getGrupoOmsFromCidCode(raw),
+      };
     });
-
-    // 3. Filtrar CIDs válidos que não estão na tabela de referência e gerar sugestões
-    const pendentes = atestadosCids
-      .map(item => {
-        const raw = (item.cid || '').trim().toUpperCase();
-        if (!raw || raw === '-' || raw === '0' || raw === 'NAO INFORMADO' || raw === 'N/A') return null;
-        if (setReferenciados.has(raw)) return null;
-
-        // Buscar sugestão sem ponto ou por categoria de 3 caracteres
-        const noDotMatch = mapNoDot.get(raw.replace('.', ''));
-        const catMatch = mapCategory3.get(raw.slice(0, 3));
-
-        const sugestaoDescricao = noDotMatch?.descricao || catMatch?.descricao || `Diagnóstico referente ao CID ${raw}`;
-        const sugestaoGrupo = noDotMatch?.grupo || catMatch?.grupo || 'Outros CIDs / Não Classificados';
-
-        return {
-          codigo: raw,
-          ocorrencias: item._count.id,
-          sugestaoDescricao,
-          sugestaoGrupo,
-        };
-      })
-      .filter(Boolean);
 
     return NextResponse.json(pendentes);
   } catch (error) {
-    return NextResponse.json({ error: 'Erro ao buscar CIDs pendentes: ' + String(error) }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Erro ao buscar CIDs pendentes: ' + String(error) },
+      { status: 500 }
+    );
   }
 }

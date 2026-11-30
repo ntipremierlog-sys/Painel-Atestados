@@ -2,18 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuth } from '@/lib/auth';
 
-async function checkFinanceiroAccess() {
+async function checkFinanceiroAccess(requireWrite = false) {
   const session = await getAuth();
   if (!session?.user) return null;
   const user = await prisma.user.findUnique({
     where: { username: session.user.email! },
-    select: { acesso_financeiro: true },
+    select: { acesso_financeiro: true, role: true },
   });
-  return user?.acesso_financeiro ? session : null;
+  if (!user?.acesso_financeiro) return null;
+  if (requireWrite && user.role !== 'ADMIN') return null;
+  return session;
 }
 
 export async function GET() {
-  const session = await checkFinanceiroAccess();
+  const session = await checkFinanceiroAccess(false);
   if (!session) return NextResponse.json({ error: 'Sem permissão' }, { status: 403 });
 
   const tarifas = await prisma.tarifaFaturamento.findMany({
@@ -25,7 +27,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await checkFinanceiroAccess();
+  const session = await checkFinanceiroAccess(true);
   if (!session) return NextResponse.json({ error: 'Sem permissão' }, { status: 403 });
 
   const body = await req.json();

@@ -216,6 +216,11 @@ export async function GET(req: NextRequest) {
   const totalPerdaNoturna = calculados
     .filter((c) => c.perda_noturna != null)
     .reduce((s, c) => s + (c.perda_noturna ?? 0), 0);
+  // Cenário máximo de turno: usa a tarifa noturna quando disponível na unidade, ou diurna caso contrário (sem somar os dois turnos)
+  const totalCenarioNoturno = calculados.reduce(
+    (s, c) => s + (c.perda_noturna ?? c.perda_diurna),
+    0
+  );
   const totalDias = calculados.reduce((s, c) => s + c.dias_afastado, 0);
   const totalAtestados = calculados.length;
   const semTarifa = calculados.filter((c) => c.sem_tarifa).length;
@@ -284,6 +289,7 @@ export async function GET(req: NextRequest) {
     kpis: {
       totalPerdaDiurna,
       totalPerdaNoturna,
+      totalCenarioNoturno,
       totalDias,
       totalAtestados,
       semTarifa,

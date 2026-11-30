@@ -10,9 +10,9 @@ async function checkFinanceiroAccess() {
   if (!session?.user) return null;
   const user = await prisma.user.findUnique({
     where: { username: session.user.email! },
-    select: { acesso_financeiro: true },
+    select: { acesso_financeiro: true, role: true },
   });
-  return user?.acesso_financeiro ? session : null;
+  return user?.acesso_financeiro && user.role === 'ADMIN' ? session : null;
 }
 
 export async function PUT(

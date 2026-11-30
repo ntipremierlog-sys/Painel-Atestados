@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getAuth } from '@/lib/auth';
+import { requireAdmin } from '@/lib/auth';
 import * as XLSX from 'xlsx';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { differenceInDays, addDays } from 'date-fns';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mapeamento de colunas — suporta planilhas RM Labore e outros formatos
@@ -194,8 +194,8 @@ function parseSituacao(value: unknown): string {
 // POST — Importação de planilha de atestados (mensal / RM Labore)
 // ─────────────────────────────────────────────────────────────────────────────
 export async function POST(request: NextRequest) {
-  const session = await getAuth();
-  if (!session) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+  const { session, errorResponse } = await requireAdmin();
+  if (errorResponse) return errorResponse;
 
   // IDs dos atestados inseridos nesta sessão — acessível no catch para rollback manual
   const atestadosInseridosIds: number[] = [];
@@ -325,7 +325,7 @@ export async function POST(request: NextRequest) {
       });
       const dInicio = parseExcelDate(extracted.data_inicio);
       if (dInicio) {
-        competenciasPlanilha.add(format(dInicio, 'yyyy-MM'));
+        competenciasPlanilha.add(dInicio.toISOString().slice(0, 7));
       }
     });
 
@@ -346,7 +346,6 @@ export async function POST(request: NextRequest) {
 
     let inseridos = 0;
     let atualizados = 0;
-    let duplicadosIgnorados = 0;
     let erros = 0;
     const secoesNovas = new Set<string>();
     const competenciasImportadas = new Set<string>();
@@ -469,7 +468,7 @@ export async function POST(request: NextRequest) {
           : Math.max(1, differenceInDays(validFimDate, inicioDate) + 1);
 
         const dataRetorno = parseExcelDate(extracted.data_retorno) || addDays(validFimDate, 1);
-        const mesCompetencia = format(inicioDate, 'yyyy-MM');
+        const mesCompetencia = inicioDate.toISOString().slice(0, 7);
         competenciasImportadas.add(mesCompetencia);
 
         const atestadoPayload = {
