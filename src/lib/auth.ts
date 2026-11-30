@@ -3,8 +3,22 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 
-const authSecret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+const dbEnvSource =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_PRISMA_URL ||
+  process.env.POSTGRES_URL ||
+  '';
+
+const authSecret =
+  process.env.NEXTAUTH_SECRET ||
+  process.env.AUTH_SECRET ||
+  (dbEnvSource ? crypto.createHash('sha256').update(`nextauth:${dbEnvSource}`).digest('base64') : undefined);
+
+if (authSecret && !process.env.NEXTAUTH_SECRET) {
+  process.env.NEXTAUTH_SECRET = authSecret;
+}
 
 if (!process.env.NEXTAUTH_URL && process.env.VERCEL_URL) {
   process.env.NEXTAUTH_URL = `https://${process.env.VERCEL_URL}`;
