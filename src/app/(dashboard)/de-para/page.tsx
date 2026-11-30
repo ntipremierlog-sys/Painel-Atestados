@@ -97,24 +97,25 @@ export default function DeParaPage() {
   return (
     <>
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
+            <div className="page-supertitle">Padronização Organizacional</div>
             <h1 className="page-title">De-Para de Seção</h1>
-            <p className="page-subtitle">{data.length} mapeamentos cadastrados</p>
+            <p className="page-subtitle">{data.length.toLocaleString('pt-BR')} regras de correspondência ativas</p>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
-              className="btn btn-secondary btn-sm"
+              className="btn-pill-secondary"
               onClick={async () => {
                 setLoading(true);
                 await fetch('/api/secoes/sincronizar', { method: 'POST' });
                 fetchData();
               }}
             >
-              <RefreshCw size={14} /> Sincronizar Seções
+              <RefreshCw size={14} style={{ color: '#2563eb' }} /> Sincronizar Seções
             </button>
-            <button className="btn btn-primary btn-sm" onClick={() => setShowAddForm(!showAddForm)}>
-              <Plus size={14} /> Novo Mapeamento
+            <button className="btn-pill-primary" onClick={() => setShowAddForm(!showAddForm)}>
+              <Plus size={15} /> Novo Mapeamento
             </button>
           </div>
         </div>

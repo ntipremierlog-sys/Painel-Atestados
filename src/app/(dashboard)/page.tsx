@@ -5,11 +5,12 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend
+  CartesianGrid, Cell
 } from 'recharts';
 import {
-  FileText, Calendar, MapPin, Activity, TrendingUp, Filter, RotateCcw, Download, Users, Clock, AlertTriangle, Stethoscope, Search, X, ArrowUpRight, Plus
+  FileText, Calendar, MapPin, Activity, TrendingUp, RotateCcw, Download, Users, Clock, AlertTriangle, Stethoscope, Search, X, Plus, FileSpreadsheet
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { SituacaoMultiSelect } from '@/components/SituacaoMultiSelect';
 import { getCurrentYearDateBounds } from '@/lib/dateUtils';
 
@@ -97,6 +98,7 @@ const CustomTendenciaTooltip = ({ active, payload, label }: any) => {
 
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { defaultStart, defaultEnd } = getCurrentYearDateBounds();
   const [dataInicio, setDataInicio] = useState(defaultStart);
   const [dataFim, setDataFim] = useState(defaultEnd);
@@ -246,39 +248,55 @@ export default function DashboardPage() {
 
   return (
     <>
-      {/* Donezo Page Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+      {/* Executive Page Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
         <div>
-          <h1 style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>Dashboard</h1>
-          <p style={{ marginTop: '4px', fontSize: '13px', color: '#64748b' }}>
-            Gestão, inteligência e controle de absenteísmo com base CID OMS. <span style={{ color: '#94a3b8' }}>(Período: {periodoLabel})</span>
+          <div className="page-supertitle">Visão Executiva · Absenteísmo</div>
+          <h1 className="page-title" style={{ margin: 0 }}>Dashboard</h1>
+          <p className="page-subtitle">
+            Monitoramento integrado de afastamentos e classificação CID-10 OMS ·{' '}
+            <span style={{ fontWeight: 600, color: '#334155' }}>{periodoLabel}</span>
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {data && (
+            <>
+              <button
+                type="button"
+                className="btn-pill-secondary"
+                onClick={async () => {
+                  const { exportDashboardToExcel } = await import('@/lib/exportUtils');
+                  exportDashboardToExcel(data, periodoLabel);
+                }}
+              >
+                <FileSpreadsheet size={15} style={{ color: '#059669' }} />
+                Excel
+              </button>
+              <button
+                type="button"
+                className="btn-pill-secondary"
+                onClick={async () => {
+                  const { exportDashboardToPDF } = await import('@/lib/exportUtils');
+                  exportDashboardToPDF(data, periodoLabel);
+                }}
+              >
+                <Download size={15} style={{ color: '#2563eb' }} />
+                Relatório PDF
+              </button>
+            </>
+          )}
           <a href="/atestados/novo" className="btn-pill-primary">
             <Plus size={16} />
             Lançar Atestado
           </a>
-          {data && (
-            <button
-              className="btn-pill-secondary"
-              onClick={async () => {
-                const { exportDashboardToPDF } = await import('@/lib/exportUtils');
-                exportDashboardToPDF(data, periodoLabel);
-              }}
-            >
-              <Download size={15} />
-              Exportar Relatório
-            </button>
-          )}
         </div>
       </div>
 
       <div>
 
-        {/* BARRA DE FILTROS DONEZO STYLE */}
-        <div className="filters-bar" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr) auto', gap: '16px', alignItems: 'end', marginBottom: '24px' }}>
+        {/* BARRA DE FILTROS RESPONSIVA */}
+        <div className="filters-bar filters-grid-dashboard">
           
           <div className="input-group">
             <label className="input-label">Data Inicial</label>
@@ -446,22 +464,22 @@ export default function DashboardPage() {
               type="button"
               className="btn btn-secondary"
               onClick={() => {
-                setDataInicio('2026-01-01');
-                setDataFim('2026-12-31');
+                setDataInicio(defaultStart);
+                setDataFim(defaultEnd);
               }}
-              style={{ padding: '8px 12px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: '10px', fontSize: '12px', fontWeight: 600 }}
-              title="Filtrar todo o ano de 2026"
+              style={{ minHeight: '40px', padding: '0 14px', background: '#eff6ff', borderColor: '#bfdbfe', color: '#1d4ed8', fontSize: '12.5px', fontWeight: 700 }}
+              title="Filtrar todo o ano corrente"
             >
-              Ano 2026
+              Ano {defaultStart.slice(0, 4)}
             </button>
             <button
               type="button"
               className="btn btn-secondary"
               onClick={handleLimparFiltros}
-              style={{ padding: '8px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', color: '#64748b', borderRadius: '10px' }}
-              title="Limpar filtros (Todo o Período)"
+              style={{ minHeight: '40px', width: '40px', padding: 0 }}
+              title="Restaurar filtros padrão"
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={15} />
             </button>
           </div>
         </div>
@@ -518,86 +536,86 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* CARDS DE KPIS HARMONIOSOS */}
-            <div className="kpi-grid-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '16px', marginBottom: '28px' }}>
+            {/* CARDS DE KPIS — EXECUTIVE BENTO SYSTEM */}
+            <div className="kpi-grid-5" style={{ marginBottom: '26px' }}>
               
-              {/* KPI 1: Total Atestados */}
-              <div className="donezo-stat-card" style={{ background: '#eff6ff', borderColor: '#dbeafe', padding: '20px' }}>
+              {/* KPI 1: Hero Card — Total Atestados */}
+              <div className="donezo-stat-card featured">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1d4ed8' }}>
-                      Total Atestados
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.78)' }}>
+                      Total de Atestados
                     </span>
-                    <div className="arrow-circle-btn" style={{ background: '#dbeafe', borderColor: '#bfdbfe', color: '#1d4ed8' }}>
-                      <ArrowUpRight size={15} />
+                    <div className="arrow-circle-btn">
+                      <FileText size={16} />
                     </div>
                   </div>
-                  <div style={{ fontSize: '28px', fontWeight: 800, color: '#1e3a8a', lineHeight: 1.1, marginBottom: '6px' }}>
+                  <div className="kpi-value-num" style={{ fontSize: '32px', fontWeight: 800, color: '#ffffff', lineHeight: 1.05, marginBottom: '8px' }}>
                     {formatNum(data.cards.totalAtestados)}
                   </div>
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#2563eb', fontWeight: 600 }}>
-                  No período filtrado
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.82)', fontWeight: 600 }}>
+                  Média de {data.cards.mediaDiasPorAtestado} dias por atestado
                 </div>
               </div>
 
               {/* KPI 2: Total Dias Afastados */}
-              <div className="donezo-stat-card" style={{ background: '#f0f3ff', borderColor: '#dbe2fe', padding: '20px' }}>
+              <div className="donezo-stat-card">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1e3a8a' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                       Dias Afastados
                     </span>
-                    <div className="arrow-circle-btn" style={{ background: '#dbe2fe', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
-                      <ArrowUpRight size={15} />
+                    <div className="arrow-circle-btn" style={{ background: '#fffbeb', borderColor: '#fde68a', color: '#d97706' }}>
+                      <Clock size={16} />
                     </div>
                   </div>
-                  <div style={{ fontSize: '28px', fontWeight: 800, color: '#172554', lineHeight: 1.1, marginBottom: '6px' }}>
+                  <div className="kpi-value-num" style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', lineHeight: 1.05, marginBottom: '8px' }}>
                     {formatNum(data.cards.totalDiasAfastado)}
                   </div>
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#2563eb', fontWeight: 600 }}>
-                  Equivalente a ~{formatNum(data.cards.totalHorasAfastadas)}h
+                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                  Equivalente a <strong style={{ color: '#0f172a' }}>~{formatNum(data.cards.totalHorasAfastadas)}h</strong>
                 </div>
               </div>
 
               {/* KPI 3: Colaboradores Afastados */}
-              <div className="donezo-stat-card" style={{ background: '#f0f7ff', borderColor: '#e0f2fe', padding: '20px' }}>
+              <div className="donezo-stat-card">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#0369a1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                       Colaboradores
                     </span>
-                    <div className="arrow-circle-btn" style={{ background: '#e0f2fe', borderColor: '#bae6fd', color: '#0369a1' }}>
-                      <ArrowUpRight size={15} />
+                    <div className="arrow-circle-btn" style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0284c7' }}>
+                      <Users size={16} />
                     </div>
                   </div>
-                  <div style={{ fontSize: '28px', fontWeight: 800, color: '#0c4a6e', lineHeight: 1.1, marginBottom: '6px' }}>
+                  <div className="kpi-value-num" style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', lineHeight: 1.05, marginBottom: '8px' }}>
                     {formatNum(data.cards.totalColabsAfastados)}
                   </div>
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#0284c7', fontWeight: 600 }}>
+                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
                   Pessoas únicas no período
                 </div>
               </div>
 
               {/* KPI 4: Seção Com Mais Atestados */}
-              <div className="donezo-stat-card" style={{ background: '#f4f7ff', borderColor: '#e0e8ff', padding: '20px' }}>
+              <div className="donezo-stat-card">
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1d4ed8' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                       Maior Incidência
                     </span>
-                    <div className="arrow-circle-btn" style={{ background: '#e0e8ff', borderColor: '#c7d2fe', color: '#1d4ed8' }}>
-                      <ArrowUpRight size={15} />
+                    <div className="arrow-circle-btn" style={{ background: '#eef2ff', borderColor: '#c7d2fe', color: '#3730a3' }}>
+                      <MapPin size={16} />
                     </div>
                   </div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#1e1b4b', lineHeight: 1.25, marginBottom: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={data.cards.secaoMaiorIncidencia || '—'}>
+                  <div style={{ fontSize: '16.5px', fontWeight: 800, color: '#0f172a', lineHeight: 1.25, marginBottom: '8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={data.cards.secaoMaiorIncidencia || '—'}>
                     {data.cards.secaoMaiorIncidencia || '—'}
                   </div>
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#3b82f6', fontWeight: 700 }}>
-                  {data.cards.secaoMaiorQtd > 0 ? `${formatNum(data.cards.secaoMaiorQtd)} atestados` : 'Sem atestados'}
+                <div style={{ fontSize: '12px', color: '#2563eb', fontWeight: 700 }}>
+                  {data.cards.secaoMaiorQtd > 0 ? `${formatNum(data.cards.secaoMaiorQtd)} atestados na unidade` : 'Sem atestados'}
                 </div>
               </div>
 
@@ -614,23 +632,23 @@ export default function DashboardPage() {
                         setShowCidModal(true);
                       }
                     }}
-                    style={{ background: '#eef2ff', borderColor: '#e0e7ff', padding: '20px', cursor: 'pointer' }}
+                    style={{ cursor: 'pointer' }}
                   >
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#3730a3' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                           CID Recorrente
                         </span>
-                        <div className="arrow-circle-btn" style={{ background: '#e0e7ff', borderColor: '#c7d2fe', color: '#3730a3' }}>
-                          <Stethoscope size={15} />
+                        <div className="arrow-circle-btn" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#059669' }}>
+                          <Stethoscope size={16} />
                         </div>
                       </div>
-                      <div style={{ fontSize: '22px', fontWeight: 800, color: '#312e81', lineHeight: 1.1, marginBottom: '6px' }}>
+                      <div className="kpi-value-num font-mono" style={{ fontSize: '24px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1, marginBottom: '8px' }}>
                         {data.cards.cidMaisRecorrente || '—'}
                       </div>
                     </div>
-                    <div style={{ fontSize: '11.5px', color: '#4f46e5', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {cidInfo.descricao !== 'Classificação CID-10 OMS' ? cidInfo.descricao : 'Doença mais frequente'}
+                    <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {cidInfo.descricao !== 'Classificação CID-10 OMS' ? cidInfo.descricao : 'Clique para consultar CID'}
                     </div>
                   </div>
                 );
@@ -638,8 +656,8 @@ export default function DashboardPage() {
 
             </div>
 
-            {/* Gráficos linha 1 - Monocromático Azul */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '24px' }}>
+            {/* Gráficos linha 1 */}
+            <div className="charts-grid-2" style={{ marginBottom: '22px' }}>
               {/* Tendência mensal */}
               <div className="card">
                 <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -670,6 +688,7 @@ export default function DashboardPage() {
                         <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.85}/>
                       </linearGradient>
                     </defs>
+                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: 'rgba(0,0,0,0.03)' }} content={<CustomTendenciaTooltip />} />
@@ -700,6 +719,7 @@ export default function DashboardPage() {
                         <stop offset="100%" stopColor="#94a3b8" stopOpacity={0.6}/>
                       </linearGradient>
                     </defs>
+                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="dia" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                     <Tooltip
@@ -778,28 +798,37 @@ export default function DashboardPage() {
             </div>
 
             {/* Tabelas de ranking */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+            <div className="charts-grid-2">
               {/* Ranking colaboradores */}
               <div className="card">
                 <div className="card-header">
                   <span className="card-title">
-                    <FileText size={14} style={{ display: 'inline', marginRight: '6px' }} />
-                    Ranking — Top 10 Colaboradores com Mais Afastamentos
+                    <Users size={15} style={{ color: '#2563eb' }} />
+                    Top 10 — Colaboradores com Mais Afastamentos
                   </span>
                 </div>
                 {data.rankingColaboradores.length > 0 ? (
                   <div style={{ marginTop: '-4px' }}>
                     {data.rankingColaboradores.slice(0, 10).map((c, i) => (
-                      <div key={c.id} style={{
-                        display: 'flex', alignItems: 'center', gap: '10px',
-                        padding: '10px 0', borderBottom: i < data.rankingColaboradores.slice(0, 10).length - 1 ? '1px solid var(--border)' : 'none',
-                      }}>
+                      <div
+                        key={c.id}
+                        onClick={() => router.push(`/colaboradores/${c.id}`)}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '12px',
+                          padding: '10px 8px', borderRadius: '10px', cursor: 'pointer',
+                          borderBottom: i < data.rankingColaboradores.slice(0, 10).length - 1 ? '1px solid var(--border-light)' : 'none',
+                          transition: 'background 0.14s ease',
+                        }}
+                        onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                        onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                      >
                         <span style={{
-                          width: '24px', height: '24px', borderRadius: '50%',
-                          background: i < 3 ? 'rgba(37, 99, 235, 0.1)' : '#f1f5f9',
-                          color: i < 3 ? 'var(--accent-blue)' : 'var(--text-muted)',
+                          width: '26px', height: '26px', borderRadius: '8px',
+                          background: i < 3 ? '#eff6ff' : '#f1f5f9',
+                          border: i < 3 ? '1px solid #bfdbfe' : '1px solid transparent',
+                          color: i < 3 ? '#1d4ed8' : 'var(--text-muted)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '11px', fontWeight: '700', flexShrink: 0,
+                          fontSize: '11.5px', fontWeight: '800', flexShrink: 0,
                         }}>
                           {i + 1}
                         </span>

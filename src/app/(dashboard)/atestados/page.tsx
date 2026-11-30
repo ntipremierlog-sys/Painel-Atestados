@@ -227,40 +227,41 @@ export default function AtestadosPage() {
       />
 
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
+            <div className="page-supertitle">Registros & Auditoria Médica</div>
             <h1 className="page-title">Histórico de Atestados</h1>
             <p className="page-subtitle">
-              {data ? `${data.total.toLocaleString('pt-BR')} registros${totalPages > 1 ? ` · Página ${page} de ${totalPages}` : ''}` : ''}
+              {data ? `${data.total.toLocaleString('pt-BR')} registros encontrados${totalPages > 1 ? ` · Página ${page} de ${totalPages}` : ''}` : 'Consultando base de atestados...'}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {data && data.atestados.length > 0 && (
               <>
                 <button
-                  className="btn btn-secondary btn-sm"
+                  className="btn-pill-secondary"
                   title="Exportar página atual para Excel"
                   onClick={async () => {
                     const { exportAtestadosToExcel } = await import('@/lib/exportUtils');
                     exportAtestadosToExcel(data.atestados);
                   }}
                 >
-                  <Download size={14} style={{ color: '#10b981' }} /> Excel
+                  <Download size={14} style={{ color: '#059669' }} /> Excel
                 </button>
                 <button
-                  className="btn btn-secondary btn-sm"
+                  className="btn-pill-secondary"
                   title="Exportar página atual para PDF"
                   onClick={async () => {
                     const { exportAtestadosToPDF } = await import('@/lib/exportUtils');
                     exportAtestadosToPDF(data.atestados);
                   }}
                 >
-                  <Download size={14} style={{ color: '#ef4444' }} /> PDF
+                  <Download size={14} style={{ color: '#dc2626' }} /> PDF
                 </button>
               </>
             )}
-            <a href="/atestados/novo" className="btn btn-primary btn-sm">
-              <FileText size={14} /> Novo Atestado
+            <a href="/atestados/novo" className="btn-pill-primary">
+              <FileText size={15} /> Novo Atestado
             </a>
           </div>
         </div>

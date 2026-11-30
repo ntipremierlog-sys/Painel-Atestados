@@ -145,6 +145,7 @@ export default function ImportarPage() {
   return (
     <>
       <div className="page-header">
+        <div className="page-supertitle">Integração de Planilhas · RM Labore</div>
         <h1 className="page-title">Central de Importação e Carga de Dados</h1>
         <p className="page-subtitle">Alimente o sistema com a Base Histórica Inicial ou com planilhas recorrentes do RM Labore</p>
       </div>

@@ -64,34 +64,37 @@ export default function SecoesPendentesPage() {
   return (
     <>
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
+            <div className="page-supertitle">Saneamento Cadastral · Unidades</div>
             <h1 className="page-title">Seções Pendentes</h1>
             <p className="page-subtitle">
               {pendentes.length > 0
-                ? `${pendentes.length} seção(ões) aguardando classificação`
-                : 'Todas as seções estão classificadas ✅'}
+                ? `${pendentes.length} seção(ões) aguardando classificação no De-Para`
+                : 'Todas as seções estão devidamente classificadas no catálogo padrão'}
             </p>
           </div>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn-pill-secondary"
             onClick={async () => {
               setLoading(true);
               await fetch('/api/secoes/sincronizar', { method: 'POST' });
               window.location.reload();
             }}
           >
-            <RefreshCw size={14} /> Sincronizar Seções
+            <RefreshCw size={14} style={{ color: '#2563eb' }} /> Sincronizar Seções
           </button>
         </div>
       </div>
 
       <div className="page-content">
         {pendentes.length === 0 ? (
-          <div className="empty-state">
-            <div style={{ fontSize: '48px', marginBottom: '12px' }}>✅</div>
+          <div className="empty-state" style={{ border: '1px solid var(--border)' }}>
+            <div className="empty-state-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
+              <CheckCircle size={28} />
+            </div>
             <div className="empty-state-title">Nenhuma seção pendente</div>
-            <p className="empty-state-text">Todas as seções da base foram classificadas.</p>
+            <p className="empty-state-text">Todas as seções importadas da folha já possuem correspondência padrão ativa.</p>
           </div>
         ) : (
           <>

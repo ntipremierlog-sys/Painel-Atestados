@@ -272,88 +272,53 @@ export default function AnaliseGerencialPage() {
     <div style={{ maxWidth: '1600px', margin: '0 auto', paddingBottom: '40px' }}>
       <CidDetailModal cidCode={inspectedCid} onClose={() => setInspectedCid(null)} />
 
-      {/* Donezo Page Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
+      {/* Executive Page Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '22px' }}>
         <div>
-          <h1 style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+          <div className="page-supertitle">Inteligência Epidemiológica & Unidades</div>
+          <h1 className="page-title" style={{ margin: 0 }}>
             Análise Gerencial de Atestados
           </h1>
-          <p style={{ marginTop: '4px', fontSize: '13px', color: '#64748b' }}>
-            Inteligência gerencial, grupos epidemiológicos e absenteísmo por unidade. <span style={{ color: '#94a3b8' }}>(Período: {periodoLabel})</span>
+          <p className="page-subtitle">
+            Agrupamento por seção, colaborador e capítulos CID-10 OMS ·{' '}
+            <span style={{ fontWeight: 600, color: '#334155' }}>{periodoLabel}</span>
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={() => setShowCidModal(true)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 18px',
-              borderRadius: '30px',
-              background: '#f0f7ff',
-              border: '1px solid #bae6fd',
-              color: '#0284c7',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-            }}
+            className="btn-pill-secondary"
           >
-            <Search size={16} /> Consulta CID-10
+            <Search size={15} style={{ color: '#0284c7' }} /> Consulta CID-10
           </button>
 
           <button
+            type="button"
             onClick={handleExportExcel}
             disabled={loading || !data}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 20px',
-              borderRadius: '30px',
-              background: 'linear-gradient(135deg, #1e1b4b 0%, #2563eb 100%)',
-              color: '#ffffff',
-              fontWeight: 600,
-              fontSize: '13px',
-              border: 'none',
-              cursor: loading || !data ? 'not-allowed' : 'pointer',
-              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
-              transition: 'all 0.2s ease',
-            }}
+            className="btn-pill-primary"
           >
-            <FileSpreadsheet size={16} /> Exportar Excel
+            <FileSpreadsheet size={15} /> Exportar Excel
           </button>
 
           {activeTab === 'cids' && (
             <button
+              type="button"
               onClick={handleExportPDF}
               disabled={loading || !data}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 18px',
-                borderRadius: '30px',
-                background: '#8b5cf6',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '13px',
-                border: 'none',
-                cursor: loading || !data ? 'not-allowed' : 'pointer',
-                boxShadow: '0 4px 12px rgba(139, 92, 246, 0.3)',
-                transition: 'all 0.2s ease',
-              }}
+              className="btn-pill-secondary"
+              style={{ borderColor: '#c7d2fe', color: '#3730a3', background: '#eef2ff' }}
             >
-              <FileText size={16} /> PDF Executivo
+              <FileText size={15} /> PDF Executivo
             </button>
           )}
         </div>
       </div>
 
-      {/* BARRA DE FILTROS DONEZO STYLE (IDÊNTICA AO DASHBOARD) */}
-      <div className="filters-bar" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr) auto', gap: '16px', alignItems: 'end', marginBottom: '24px' }}>
+      {/* BARRA DE FILTROS RESPONSIVA */}
+      <div className="filters-bar filters-grid-analise">
         
         <div className="input-group">
           <label className="input-label">Data Inicial</label>
@@ -504,19 +469,18 @@ export default function AnaliseGerencialPage() {
             type="button"
             className="btn btn-secondary"
             onClick={() => {
-              setDataInicio('2026-01-01');
-              setDataFim('2026-12-31');
+              setDataInicio(defaultStart);
+              setDataFim(defaultEnd);
             }}
-            style={{ padding: '8px 12px', background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', borderRadius: '10px', fontSize: '12px', fontWeight: 600 }}
-            title="Filtrar todo o ano de 2026"
+            style={{ minHeight: '40px', padding: '0 14px', background: '#eff6ff', borderColor: '#bfdbfe', color: '#1d4ed8', fontSize: '12.5px', fontWeight: 700 }}
+            title="Filtrar todo o ano corrente"
           >
-            Ano 2026
+            Ano {defaultStart.slice(0, 4)}
           </button>
 
-          {/* Botão "Limpar" só aparece quando há pelo menos 1 filtro ativo */}
           {(
-            (dataInicio && dataInicio !== '2026-01-01') ||
-            (dataFim && dataFim !== '2026-09-30') ||
+            (dataInicio && dataInicio !== defaultStart) ||
+            (dataFim && dataFim !== defaultEnd) ||
             Boolean(secao) ||
             diasMinimos !== 1 ||
             (situacoes.length > 0 && !situacoes.includes('TODOS') && !situacoes.includes('TODAS'))
@@ -525,7 +489,7 @@ export default function AnaliseGerencialPage() {
               type="button"
               className="btn btn-secondary"
               onClick={handleLimparFiltros}
-              style={{ padding: '8px 12px', borderRadius: '10px', fontSize: '12px' }}
+              style={{ minHeight: '40px', padding: '0 12px', fontSize: '12.5px' }}
               title="Limpar todos os filtros"
             >
               <RotateCcw size={13} /> Limpar
@@ -534,57 +498,87 @@ export default function AnaliseGerencialPage() {
         </div>
       </div>
 
-      {/* Cards de Métricas Principais */}
+      {/* Cards de Métricas Principais — Executive Bento System */}
       {data?.totais && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-          {/* Card 1 */}
-          <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '20px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.02)', borderLeft: '4px solid #3b82f6' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Colaboradores no Critério</span>
-              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3b82f6' }}>
-                <Users size={18} />
+        <div className="grid-4" style={{ marginBottom: '24px' }}>
+          {/* Card 1 — Hero: Total de Atestados */}
+          <div className="donezo-stat-card featured">
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.78)' }}>
+                  Total de Atestados
+                </span>
+                <div className="arrow-circle-btn">
+                  <Layers size={16} />
+                </div>
+              </div>
+              <div className="kpi-value-num" style={{ fontSize: '32px', fontWeight: 800, color: '#ffffff', lineHeight: 1.05, marginBottom: '8px' }}>
+                {data.totais.totalGeralAtestados.toLocaleString('pt-BR')}
               </div>
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{data.totais.colaboradoresAfetados}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>Colaboradores com &gt;={diasMinimos}d no mês</div>
+            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.82)', fontWeight: 600 }}>
+              Ocorrências lançadas no período
+            </div>
           </div>
 
-          {/* Card 2 */}
-          <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '20px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.02)', borderLeft: '4px solid #8b5cf6' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total de Atestados</span>
-              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#f5f3ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b5cf6' }}>
-                <Layers size={18} />
+          {/* Card 2 — Colaboradores */}
+          <div className="donezo-stat-card">
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                  Colaboradores no Critério
+                </span>
+                <div className="arrow-circle-btn" style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0284c7' }}>
+                  <Users size={16} />
+                </div>
+              </div>
+              <div className="kpi-value-num" style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', lineHeight: 1.05, marginBottom: '8px' }}>
+                {data.totais.colaboradoresAfetados.toLocaleString('pt-BR')}
               </div>
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{data.totais.totalGeralAtestados}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>Ocorrências lançadas no período</div>
+            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+              Vínculos com &gt;={diasMinimos}d no mês
+            </div>
           </div>
 
-          {/* Card 3 */}
-          <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '20px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.02)', borderLeft: '4px solid #f59e0b' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Dias Afastados</span>
-              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#fffbeb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b' }}>
-                <BarChart3 size={18} />
+          {/* Card 3 — Dias Afastados */}
+          <div className="donezo-stat-card">
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                  Dias Afastados
+                </span>
+                <div className="arrow-circle-btn" style={{ background: '#fffbeb', borderColor: '#fde68a', color: '#d97706' }}>
+                  <BarChart3 size={16} />
+                </div>
+              </div>
+              <div className="kpi-value-num" style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', lineHeight: 1.05, marginBottom: '8px' }}>
+                {data.totais.totalGeralDias.toLocaleString('pt-BR')}
               </div>
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>
-              {data.totais.totalGeralDias} <span style={{ fontSize: '14px', fontWeight: 600, color: '#64748b' }}>dias</span>
+            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+              Dias acumulados de afastamento
             </div>
-            <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>Dias acumulados de afastamento</div>
           </div>
 
-          {/* Card 4 */}
-          <div style={{ background: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0', padding: '20px', boxShadow: '0 4px 12px rgba(0, 0, 0, 0.02)', borderLeft: '4px solid #10b981' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>CIDs Registrados</span>
-              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
-                <Stethoscope size={18} />
+          {/* Card 4 — CIDs Registrados */}
+          <div className="donezo-stat-card">
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                  CIDs Registrados
+                </span>
+                <div className="arrow-circle-btn" style={{ background: '#ecfdf5', borderColor: '#a7f3d0', color: '#059669' }}>
+                  <Stethoscope size={16} />
+                </div>
+              </div>
+              <div className="kpi-value-num" style={{ fontSize: '30px', fontWeight: 800, color: '#0f172a', lineHeight: 1.05, marginBottom: '8px' }}>
+                {data.totais.totalOcorrenciasCid.toLocaleString('pt-BR')}
               </div>
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1 }}>{data.totais.totalOcorrenciasCid}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '6px' }}>Códigos de patologia informados</div>
+            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+              Códigos de patologia informados
+            </div>
           </div>
         </div>
       )}

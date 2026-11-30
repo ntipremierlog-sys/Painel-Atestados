@@ -2,12 +2,14 @@
 
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import Sidebar from '@/components/Sidebar';
-import { Bell, ChevronRight, Home } from 'lucide-react';
+import { Bell, ChevronRight, Home, CheckCircle2, CalendarDays } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Dashboard',
+  '/': 'Dashboard Executivo',
   '/analise-gerencial': 'Análise Gerencial',
   '/cids-pendentes': 'CIDs Pendentes',
   '/atestados': 'Histórico de Atestados',
@@ -15,24 +17,26 @@ const ROUTE_LABELS: Record<string, string> = {
   '/colaboradores': 'Colaboradores',
   '/secoes-pendentes': 'Seções Pendentes',
   '/de-para': 'De-Para de Seção',
-  '/importar': 'Importar Base',
+  '/importar': 'Central de Importação',
   '/financeiro': 'Impacto Financeiro',
-  '/financeiro/tarifas': 'Tarifas de Faturamento',
+  '/financeiro/tarifas': 'Tarifas por Unidade',
 };
 
 function getBreadcrumb(pathname: string): { label: string; href: string }[] {
-  if (pathname === '/') return [];
+  if (pathname === '/') return [{ label: 'Dashboard Executivo', href: '/' }];
   const label = ROUTE_LABELS[pathname];
   if (label) return [{ label, href: pathname }];
-  // Handle dynamic routes like /colaboradores/123
   const parts = pathname.split('/').filter(Boolean);
   if (parts.length >= 2) {
     const parentPath = '/' + parts[0];
     const parentLabel = ROUTE_LABELS[parentPath];
-    if (parentLabel) return [
-      { label: parentLabel, href: parentPath },
-      { label: 'Detalhes', href: pathname },
-    ];
+    const leafLabel = pathname.endsWith('/editar') ? 'Editar Registro' : 'Ficha Detalhada';
+    if (parentLabel) {
+      return [
+        { label: parentLabel, href: parentPath },
+        { label: leafLabel, href: pathname },
+      ];
+    }
   }
   return [{ label: pathname, href: pathname }];
 }
@@ -47,20 +51,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const breadcrumb = getBreadcrumb(pathname);
 
-  // Estados dos Alertas e Notificações (compartilhados com a Sidebar para evitar chamadas duplicadas)
   const [alertsCount, setAlertsCount] = useState<number>(0);
   const [pendingSecsCount, setPendingSecsCount] = useState<number>(0);
   const [pendingCidsCount, setPendingCidsCount] = useState<number>(0);
   const [showAlertsDropdown, setShowAlertsDropdown] = useState(false);
-  const [alertsList, setAlertsList] = useState<Array<{ id: string; title: string; desc: string; type: 'warning' | 'info' | 'danger'; href: string }>>([]);
+  const [alertsList, setAlertsList] = useState<
+    Array<{ id: string; title: string; desc: string; type: 'warning' | 'info' | 'danger'; href: string }>
+  >([]);
 
-  // Carregar alertas reais em tempo real
   useEffect(() => {
     async function fetchAlerts() {
       try {
         const [secRes, cidRes] = await Promise.all([
-          fetch('/api/secoes?pendentes=true').then(r => r.ok ? r.json() : []).catch(() => []),
-          fetch('/api/cids/pendentes').then(r => r.ok ? r.json() : []).catch(() => []),
+          fetch('/api/secoes?pendentes=true')
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []),
+          fetch('/api/cids/pendentes')
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []),
         ]);
 
         const pendingSecs = Array.isArray(secRes) ? secRes.length : 0;
@@ -69,7 +77,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setPendingSecsCount(pendingSecs);
         setPendingCidsCount(pendingCids);
 
-        const list: Array<{ id: string; title: string; desc: string; type: 'warning' | 'info' | 'danger'; href: string }> = [];
+        const list: Array<{
+          id: string;
+          title: string;
+          desc: string;
+          type: 'warning' | 'info' | 'danger';
+          href: string;
+        }> = [];
 
         if (pendingSecs > 0) {
           list.push({
@@ -103,7 +117,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [status, pathname]);
 
-  // Fechar dropdown ao clicar fora
   useEffect(() => {
     if (!showAlertsDropdown) return;
     function handleClickOutside(event: MouseEvent) {
@@ -128,7 +141,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, []);
 
-  // ResizeObserver no elemento main para notificar Recharts (ResponsiveContainer) instantaneamente durante a transição da sidebar
   useEffect(() => {
     if (!mainRef.current) return;
     let animationFrameId: number;
@@ -147,7 +159,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, []);
 
-  // Disparar redimensionamento gradual ao alternar o estado do menu
   useEffect(() => {
     const triggerResize = () => {
       window.dispatchEvent(new Event('resize'));
@@ -168,7 +179,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [collapsed]);
 
   const handleToggle = () => {
-    setCollapsed(prev => {
+    setCollapsed((prev) => {
       const next = !prev;
       localStorage.setItem('sidebar_collapsed', String(next));
       return next;
@@ -177,16 +188,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (status === 'loading') {
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        minHeight: '100vh', background: 'var(--bg-primary)',
-      }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: '100vh',
+          background: 'var(--bg-primary)',
+        }}
+      >
         <div className="spinner" style={{ width: '32px', height: '32px' }} />
       </div>
     );
   }
 
   if (!session) return null;
+
+  const userName = session.user?.name || 'Administrador';
+  const userRole = (session.user as { role?: string })?.role === 'VIEWER' ? 'Consulta' : 'Administrador';
+  const userInitials = userName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase())
+    .join('');
+
+  const todayLabel = format(new Date(), "dd 'de' MMM, yyyy", { locale: ptBR });
 
   return (
     <div className={`app-layout ${collapsed ? 'sidebar-collapsed' : ''}`}>
@@ -199,16 +226,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <main ref={mainRef} className={`main-content ${collapsed ? 'collapsed' : ''}`}>
         <div className="dashboard-container">
           <div className="dashboard-canvas">
-            {/* Topbar: Breadcrumb à esquerda + Alertas/Perfil à direita */}
-            <div className="canvas-topbar" style={{ justifyContent: 'space-between', gap: '16px', position: 'relative' }}>
-              
+            {/* Topbar Executiva */}
+            <header className="canvas-topbar">
               {/* Breadcrumb dinâmico */}
-              <nav style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: '#94a3b8' }}>
+              <nav style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
                 <button
+                  type="button"
                   onClick={() => router.push('/')}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex', alignItems: 'center', padding: '2px', borderRadius: '4px', transition: 'color 0.15s' }}
-                  onMouseEnter={e => e.currentTarget.style.color = '#0f172a'}
-                  onMouseLeave={e => e.currentTarget.style.color = '#94a3b8'}
+                  title="Início"
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    cursor: 'pointer',
+                    color: '#475569',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '9px',
+                    transition: 'all 0.15s ease',
+                  }}
                 >
                   <Home size={14} />
                 </button>
@@ -216,13 +254,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <span key={crumb.href} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ChevronRight size={13} style={{ color: '#cbd5e1' }} />
                     {i === breadcrumb.length - 1 ? (
-                      <span style={{ color: '#0f172a', fontWeight: 700 }}>{crumb.label}</span>
+                      <span
+                        style={{
+                          color: '#0f172a',
+                          fontWeight: 700,
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          fontSize: '12.5px',
+                        }}
+                      >
+                        {crumb.label}
+                      </span>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => router.push(crumb.href)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontWeight: 600, padding: '2px 4px', borderRadius: '4px', transition: 'color 0.15s' }}
-                        onMouseEnter={e => e.currentTarget.style.color = '#0f172a'}
-                        onMouseLeave={e => e.currentTarget.style.color = '#64748b'}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#64748b',
+                          fontWeight: 600,
+                          padding: '3px 6px',
+                          borderRadius: '6px',
+                          fontSize: '12.5px',
+                        }}
                       >
                         {crumb.label}
                       </button>
@@ -231,43 +289,62 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ))}
               </nav>
 
-
-              {/* Ações da Topbar Donezo */}
+              {/* Ações da Topbar */}
               <div ref={alertsDropdownRef} className="canvas-topbar-actions" style={{ position: 'relative' }}>
-                
-                {/* Botão de Alertas Ativos */}
-                <button
-                  className="icon-btn-circle"
-                  title="Central de Alertas & Notificações"
-                  onClick={() => setShowAlertsDropdown(prev => !prev)}
+                {/* Data atual discreta */}
+                <div
                   style={{
-                    position: 'relative',
-                    background: showAlertsDropdown ? '#e0f2fe' : '#ffffff',
-                    borderColor: showAlertsDropdown ? '#0284c7' : '#eaecf0',
-                    color: showAlertsDropdown ? '#0284c7' : '#475569',
-                    transition: 'all 0.2s ease',
-                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 12px',
+                    borderRadius: '11px',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    color: '#64748b',
                   }}
                 >
-                  <Bell size={18} />
+                  <CalendarDays size={14} style={{ color: '#2563eb' }} />
+                  <span>{todayLabel}</span>
+                </div>
+
+                {/* Botão de Alertas Ativos */}
+                <button
+                  type="button"
+                  className="icon-btn-circle"
+                  title="Central de Alertas & Pendências"
+                  onClick={() => setShowAlertsDropdown((prev) => !prev)}
+                  style={{
+                    position: 'relative',
+                    background: showAlertsDropdown ? '#eff6ff' : '#ffffff',
+                    borderColor: showAlertsDropdown ? '#93c5fd' : '#e2e8f0',
+                    color: showAlertsDropdown ? '#1d4ed8' : '#475569',
+                  }}
+                >
+                  <Bell size={17} />
                   {alertsCount > 0 && (
-                    <span style={{
-                      position: 'absolute',
-                      top: '-2px',
-                      right: '-2px',
-                      minWidth: '18px',
-                      height: '18px',
-                      borderRadius: '10px',
-                      background: '#ef4444',
-                      color: '#ffffff',
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '0 4px',
-                      boxShadow: '0 2px 6px rgba(239, 68, 68, 0.4)',
-                    }}>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '-4px',
+                        right: '-4px',
+                        minWidth: '18px',
+                        height: '18px',
+                        borderRadius: '999px',
+                        background: '#ef4444',
+                        color: '#ffffff',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 4px',
+                        boxShadow: '0 2px 6px rgba(239, 68, 68, 0.4)',
+                        border: '2px solid #ffffff',
+                      }}
+                    >
                       {alertsCount}
                     </span>
                   )}
@@ -278,49 +355,67 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <div
                     style={{
                       position: 'absolute',
-                      top: '52px',
+                      top: '50px',
                       right: '0',
                       width: '360px',
                       background: '#ffffff',
-                      borderRadius: '16px',
+                      borderRadius: '18px',
                       border: '1px solid #e2e8f0',
-                      boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.15)',
+                      boxShadow: '0 20px 40px -12px rgba(15, 23, 42, 0.18)',
                       zIndex: 999,
                       overflow: 'hidden',
-                      animation: 'fadeIn 0.2s ease-out',
+                      animation: 'fadeIn 0.16s ease-out',
                     }}
                   >
-                    {/* Header do Dropdown */}
-                    <div style={{
-                      padding: '16px 20px',
-                      background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 800 }}>
-                        <Bell size={16} style={{ color: '#38bdf8' }} /> Central de Alertas
+                    <div
+                      style={{
+                        padding: '15px 18px',
+                        background: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700 }}>
+                        <Bell size={15} style={{ color: '#60a5fa' }} /> Central de Alertas
                       </div>
-                      <span style={{
-                        fontSize: '11px',
-                        background: 'rgba(255, 255, 255, 0.2)',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        fontWeight: 700,
-                      }}>
-                        {alertsList.length} Notificações
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          background: 'rgba(255, 255, 255, 0.16)',
+                          padding: '2px 9px',
+                          borderRadius: '999px',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {alertsList.length} pendência(s)
                       </span>
                     </div>
 
-                    {/* Lista de Alertas */}
-                    <div style={{ maxHeight: '340px', overflowY: 'auto', padding: '8px 0' }}>
+                    <div style={{ maxHeight: '320px', overflowY: 'auto', padding: '6px 0' }}>
                       {alertsList.length === 0 ? (
-                        <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
-                          Nenhum alerta pendente no momento! 🎉
+                        <div style={{ padding: '28px 20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                          <div
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '12px',
+                              background: '#ecfdf5',
+                              color: '#059669',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              marginBottom: '10px',
+                            }}
+                          >
+                            <CheckCircle2 size={20} />
+                          </div>
+                          <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '2px' }}>Tudo em dia</div>
+                          <div>Nenhuma pendência cadastral de seção ou CID.</div>
                         </div>
                       ) : (
-                        alertsList.map(item => (
+                        alertsList.map((item) => (
                           <div
                             key={item.id}
                             onClick={() => {
@@ -328,89 +423,72 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                               router.push(item.href);
                             }}
                             style={{
-                              padding: '14px 20px',
+                              padding: '13px 18px',
                               borderBottom: '1px solid #f1f5f9',
                               cursor: 'pointer',
-                              transition: 'background 0.15s ease',
                               display: 'flex',
                               gap: '12px',
                               alignItems: 'flex-start',
                             }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
-                            onMouseLeave={e => e.currentTarget.style.background = '#ffffff'}
                           >
-                            <div style={{
-                              width: '10px',
-                              height: '10px',
-                              borderRadius: '50%',
-                              background: item.type === 'warning' ? '#f59e0b' : item.type === 'danger' ? '#ef4444' : '#2563eb',
-                              marginTop: '5px',
-                              flexShrink: 0,
-                            }} />
+                            <div
+                              style={{
+                                width: '9px',
+                                height: '9px',
+                                borderRadius: '50%',
+                                background:
+                                  item.type === 'warning'
+                                    ? '#f59e0b'
+                                    : item.type === 'danger'
+                                      ? '#ef4444'
+                                      : '#2563eb',
+                                marginTop: '5px',
+                                flexShrink: 0,
+                              }}
+                            />
                             <div style={{ flex: 1 }}>
                               <div style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', marginBottom: '2px' }}>
                                 {item.title}
                               </div>
-                              <div style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.35 }}>
-                                {item.desc}
-                              </div>
+                              <div style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.4 }}>{item.desc}</div>
                             </div>
                           </div>
                         ))
                       )}
                     </div>
-
-                    {/* Footer do Dropdown */}
-                    <div style={{
-                      padding: '10px 16px',
-                      background: '#f8fafc',
-                      borderTop: '1px solid #e2e8f0',
-                      textAlign: 'center',
-                      fontSize: '11px',
-                      color: '#64748b',
-                      fontWeight: 600,
-                    }}>
-                      Clique em um alerta para resolver imediatamente
-                    </div>
                   </div>
                 )}
 
-                {/* Badge do Usuário Logado com Logo da Premier */}
+                {/* Badge Executivo do Usuário */}
                 <div className="user-profile-badge">
-                  <div style={{
-                    width: '41px',
-                    height: '41px',
-                    borderRadius: '10px',
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '3px',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
-                    overflow: 'hidden',
-                  }}>
-                    <img
-                      src="/premier-logo-clean-white.png"
-                      alt="Premier Logistics"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'contain',
-                      }}
-                    />
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #0f172a 0%, #2563eb 100%)',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 6px rgba(37, 99, 235, 0.25)',
+                    }}
+                  >
+                    {userInitials || 'AD'}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1 }}>
-                      {session.user?.name || 'Administrador'}
+                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', lineHeight: 1.15 }}>
+                      {userName}
                     </span>
-                    <span style={{ fontSize: '10.5px', color: '#64748b', marginTop: '2px' }}>
-                      Premier Logistics
+                    <span style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 600 }}>
+                      {userRole} · Premier
                     </span>
                   </div>
                 </div>
               </div>
-            </div>
+            </header>
 
             {/* Conteúdo da Página */}
             {children}

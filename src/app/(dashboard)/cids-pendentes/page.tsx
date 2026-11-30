@@ -102,28 +102,28 @@ export default function CidsPendentesPage() {
   return (
     <>
       <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Stethoscope className="text-purple" size={24} />
-              CIDs Pendentes de Classificação
-            </h1>
+            <div className="page-supertitle">Catálogo Epidemiológico OMS</div>
+            <h1 className="page-title">CIDs Pendentes de Classificação</h1>
             <p className="page-subtitle">
               {pendentes.length > 0
                 ? `${pendentes.length} código(s) CID lançados aguardando classificação OMS/DATASUS`
-                : 'Todos os códigos CID lançados estão classificados no catálogo ✅'}
+                : 'Todos os códigos CID lançados estão classificados no catálogo oficial'}
             </p>
           </div>
-          <button className="btn btn-secondary btn-sm" onClick={loadPendentes}>
-            <RefreshCw size={14} /> Atualizar Fila
+          <button className="btn-pill-secondary" onClick={loadPendentes}>
+            <RefreshCw size={14} style={{ color: '#2563eb' }} /> Atualizar Fila
           </button>
         </div>
       </div>
 
       <div className="page-content">
         {pendentes.length === 0 ? (
-          <div className="empty-state">
-            <div style={{ fontSize: '48px', marginBottom: '12px' }}>✅</div>
+          <div className="empty-state" style={{ border: '1px solid var(--border)' }}>
+            <div className="empty-state-icon" style={{ background: '#ecfdf5', color: '#059669' }}>
+              <CheckCircle size={28} />
+            </div>
             <div className="empty-state-title">Nenhum CID pendente</div>
             <p className="empty-state-text">Todos os códigos CID lançados nos atestados já possuem grupo e descrição cadastrados.</p>
           </div>

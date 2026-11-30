@@ -79,9 +79,10 @@ export default function ColaboradoresPage() {
   return (
     <>
       <div className="page-header">
+        <div className="page-supertitle">Quadro de Pessoal · RM Labore</div>
         <h1 className="page-title">Colaboradores</h1>
         <p className="page-subtitle">
-          {data ? `${data.total.toLocaleString('pt-BR')} colaboradores encontrados${totalPages > 1 ? ` · Página ${page} de ${totalPages}` : ''}` : ''}
+          {data ? `${data.total.toLocaleString('pt-BR')} colaboradores encontrados${totalPages > 1 ? ` · Página ${page} de ${totalPages}` : ''}` : 'Consultando base de colaboradores...'}
         </p>
       </div>
 

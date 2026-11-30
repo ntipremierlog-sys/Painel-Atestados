@@ -275,85 +275,85 @@ function FinanceiroDashboardContent() {
         </div>
       ) : (
         <>
-          {/* CARDS DE KPIS HARMONIOSOS NO MESMO ESTILO DO DASHBOARD PRINCIPAL */}
-          <div className="kpi-grid-5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
+          {/* CARDS DE KPIS — EXECUTIVE BENTO SYSTEM */}
+          <div className="grid-4" style={{ marginBottom: '26px' }}>
             
-            {/* KPI 1: Faturamento Não Realizado */}
-            <div className="donezo-stat-card" style={{ background: '#eff6ff', borderColor: '#dbeafe', padding: '20px' }}>
+            {/* KPI 1: Hero — Faturamento Não Realizado */}
+            <div className="donezo-stat-card featured">
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1d4ed8' }}>
-                    Perda Não Realizada
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.78)' }}>
+                    Perda Não Realizada (Base)
                   </span>
-                  <div className="arrow-circle-btn" style={{ background: '#dbeafe', borderColor: '#bfdbfe', color: '#1d4ed8' }}>
-                    <ArrowUpRight size={15} />
+                  <div className="arrow-circle-btn">
+                    <DollarSign size={16} />
                   </div>
                 </div>
-                <div style={{ fontSize: '26px', fontWeight: 800, color: '#1e3a8a', lineHeight: 1.1, marginBottom: '6px' }}>
+                <div className="kpi-value-num" style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', lineHeight: 1.1, marginBottom: '8px' }}>
                   {fmt(kpis?.totalPerdaDiurna ?? 0)}
                 </div>
               </div>
-              <div style={{ fontSize: '11.5px', color: '#2563eb', fontWeight: 600 }}>
-                Base diurna ({fmt(kpis?.custoMedioPorAtestado ?? 0)}/atestado)
+              <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.82)', fontWeight: 600 }}>
+                Média {fmt(kpis?.custoMedioPorAtestado ?? 0)} por atestado
               </div>
             </div>
 
             {/* KPI 2: Potencial Máximo Noturno */}
-            <div className="donezo-stat-card" style={{ background: '#f0f3ff', borderColor: '#dbe2fe', padding: '20px' }}>
+            <div className="donezo-stat-card">
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1e3a8a' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                     Potencial Máximo (Noturno)
                   </span>
-                  <div className="arrow-circle-btn" style={{ background: '#dbe2fe', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
-                    <ArrowUpRight size={15} />
+                  <div className="arrow-circle-btn" style={{ background: '#eef2ff', borderColor: '#c7d2fe', color: '#3730a3' }}>
+                    <TrendingDown size={16} />
                   </div>
                 </div>
-                <div style={{ fontSize: '26px', fontWeight: 800, color: '#172554', lineHeight: 1.1, marginBottom: '6px' }}>
+                <div className="kpi-value-num" style={{ fontSize: '27px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1, marginBottom: '8px' }}>
                   {fmt(cenarioNoturno)}
                 </div>
               </div>
-              <div style={{ fontSize: '11.5px', color: '#2563eb', fontWeight: 600 }}>
-                Cenário turno noturno (+{pctAcrescimoNoturno.toFixed(0)}% vs diurno)
+              <div style={{ fontSize: '12px', color: '#2563eb', fontWeight: 700 }}>
+                Cenário noturno (+{pctAcrescimoNoturno.toFixed(0)}% vs diurno)
               </div>
             </div>
 
             {/* KPI 3: Dias Afastados */}
-            <div className="donezo-stat-card" style={{ background: '#f0f7ff', borderColor: '#e0f2fe', padding: '20px' }}>
+            <div className="donezo-stat-card">
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#0369a1' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
                     Dias Afastados
                   </span>
-                  <div className="arrow-circle-btn" style={{ background: '#e0f2fe', borderColor: '#bae6fd', color: '#0369a1' }}>
-                    <ArrowUpRight size={15} />
+                  <div className="arrow-circle-btn" style={{ background: '#fffbeb', borderColor: '#fde68a', color: '#d97706' }}>
+                    <Clock size={16} />
                   </div>
                 </div>
-                <div style={{ fontSize: '26px', fontWeight: 800, color: '#0c4a6e', lineHeight: 1.1, marginBottom: '6px' }}>
+                <div className="kpi-value-num" style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1, marginBottom: '8px' }}>
                   {(kpis?.totalDias ?? 0).toLocaleString('pt-BR')} <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>dias</span>
                 </div>
               </div>
-              <div style={{ fontSize: '11.5px', color: '#0284c7', fontWeight: 600 }}>
+              <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
                 ~{(kpis?.horasPerdidasTotal ?? 0).toLocaleString('pt-BR')}h ({fmt(kpis?.custoMedioPorDia ?? 0)}/dia)
               </div>
             </div>
 
             {/* KPI 4: Total Atestados */}
-            <div className="donezo-stat-card" style={{ background: '#f4f7ff', borderColor: '#e0e8ff', padding: '20px' }}>
+            <div className="donezo-stat-card">
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#1d4ed8' }}>
-                    Total Atestados
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#64748b' }}>
+                    Total de Atestados
                   </span>
-                  <div className="arrow-circle-btn" style={{ background: '#e0e8ff', borderColor: '#c7d2fe', color: '#1d4ed8' }}>
-                    <ArrowUpRight size={15} />
+                  <div className="arrow-circle-btn" style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0284c7' }}>
+                    <FileText size={16} />
                   </div>
                 </div>
-                <div style={{ fontSize: '26px', fontWeight: 800, color: '#1e1b4b', lineHeight: 1.1, marginBottom: '6px' }}>
+                <div className="kpi-value-num" style={{ fontSize: '28px', fontWeight: 800, color: '#0f172a', lineHeight: 1.1, marginBottom: '8px' }}>
                   {(kpis?.totalAtestados ?? 0).toLocaleString('pt-BR')}
                 </div>
               </div>
-              <div style={{ fontSize: '11.5px', color: '#3b82f6', fontWeight: 700 }}>
+              <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
                 Média de ~{((kpis?.totalDias ?? 0) / Math.max(kpis?.totalAtestados ?? 1, 1)).toFixed(1)}d por atestado
               </div>
             </div>
